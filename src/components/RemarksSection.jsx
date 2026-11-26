@@ -3,7 +3,12 @@ import { supabase } from "../supabaseClient";
 import { useToast } from "./ui/use-toast";
 import { FiMessageSquare, FiSend, FiUser, FiClock } from "react-icons/fi";
 
-const RemarksSection = ({ ticketId, readOnly = false, authorName }) => {
+const RemarksSection = ({
+  ticketId,
+  readOnly = false,
+  authorName,
+  compact = false,
+}) => {
   const { toast } = useToast();
   const [Remarks, setRemarks] = useState([]);
   const [newRemark, setNewRemark] = useState("");
@@ -113,21 +118,28 @@ const RemarksSection = ({ ticketId, readOnly = false, authorName }) => {
   };
 
   return (
-    <div style={{ marginBottom: "1.5rem" }}>
+    <div
+      style={{
+        marginBottom: compact ? 0 : "1.5rem",
+        display: "flex",
+        flexDirection: "column",
+        height: compact ? "100%" : "auto",
+      }}
+    >
       <label
         style={{
-          fontSize: "0.75rem",
+          fontSize: compact ? "0.68rem" : "0.75rem",
           textTransform: "uppercase",
-          color: "var(--text-muted)",
-          fontWeight: "600",
-          letterSpacing: "0.05em",
+          color: compact ? "#475569" : "var(--text-muted)",
+          fontWeight: "700",
+          letterSpacing: "0.04em",
           display: "flex",
           alignItems: "center",
-          gap: "0.375rem",
-          marginBottom: "0.75rem",
+          gap: "0.35rem",
+          marginBottom: compact ? "0.25rem" : "0.75rem",
         }}
       >
-        <FiMessageSquare size={14} />
+        <FiMessageSquare size={compact ? 12 : 14} />
         Remarks ({Remarks.length})
       </label>
 
@@ -136,18 +148,25 @@ const RemarksSection = ({ ticketId, readOnly = false, authorName }) => {
         style={{
           display: "flex",
           flexDirection: "column",
-          gap: "1rem",
-          marginBottom: "1rem",
-          maxHeight: "300px",
+          gap: compact ? "0.55rem" : "1rem",
+          marginBottom: compact ? "0.5rem" : "1rem",
+          maxHeight: compact ? "135px" : "300px",
+          minHeight: compact ? "110px" : "auto",
+          flex: compact ? 1 : "unset",
           overflowY: "auto",
+          background: compact ? "#f8fafc" : "transparent",
+          border: compact ? "1px solid #e2e8f0" : "none",
+          borderRadius: compact ? "0.65rem" : 0,
+          padding: compact ? "0.55rem" : 0,
         }}
       >
         {loading ? (
           <div
             style={{
-              padding: "1rem",
+              padding: "0.75rem",
               textAlign: "center",
               color: "var(--text-muted)",
+              fontSize: "0.8rem",
             }}
           >
             Loading Remarks...
@@ -155,13 +174,14 @@ const RemarksSection = ({ ticketId, readOnly = false, authorName }) => {
         ) : Remarks.length === 0 ? (
           <div
             style={{
-              padding: "1.5rem",
+              padding: compact ? "1rem" : "1.5rem",
               textAlign: "center",
               background: "#f8fafc",
               borderRadius: "8px",
-              border: "1px dashed #e2e8f0",
+              border: compact ? "none" : "1px dashed #e2e8f0",
               color: "var(--text-muted)",
-              fontSize: "0.875rem",
+              fontSize: "0.8rem",
+              margin: "auto 0",
             }}
           >
             No Remarks yet. Start the conversation!
@@ -172,14 +192,14 @@ const RemarksSection = ({ ticketId, readOnly = false, authorName }) => {
               key={Remark.id}
               style={{
                 display: "flex",
-                gap: "0.75rem",
+                gap: "0.6rem",
                 animation: "fadeIn 0.3s ease",
               }}
             >
               <div
                 style={{
-                  width: "32px",
-                  height: "32px",
+                  width: compact ? "26px" : "32px",
+                  height: compact ? "26px" : "32px",
                   borderRadius: "50%",
                   background: "#e0e7ff",
                   color: "#4f46e5",
@@ -187,29 +207,30 @@ const RemarksSection = ({ ticketId, readOnly = false, authorName }) => {
                   alignItems: "center",
                   justifyContent: "center",
                   flexShrink: 0,
-                  fontSize: "0.75rem",
-                  fontWeight: "600",
+                  fontSize: "0.7rem",
+                  fontWeight: "700",
                 }}
               >
                 {Remark.author_name?.charAt(0) || "A"}
               </div>
-              <div style={{ flex: 1 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div
                   style={{
-                    background: "#f1f5f9",
-                    padding: "0.75rem 1rem",
-                    borderRadius: "0 12px 12px 12px",
+                    background: compact ? "#ffffff" : "#f1f5f9",
+                    border: compact ? "1px solid #e2e8f0" : "none",
+                    padding: compact ? "0.45rem 0.7rem" : "0.75rem 1rem",
+                    borderRadius: "0 10px 10px 10px",
                   }}
                 >
                   <div
                     style={{
                       display: "flex",
                       justifyContent: "space-between",
-                      marginBottom: "0.25rem",
-                      fontSize: "0.75rem",
+                      marginBottom: "0.15rem",
+                      fontSize: "0.7rem",
                     }}
                   >
-                    <span style={{ fontWeight: "600", color: "#334155" }}>
+                    <span style={{ fontWeight: "700", color: "#334155" }}>
                       {Remark.author_name}
                     </span>
                     <span
@@ -226,10 +247,10 @@ const RemarksSection = ({ ticketId, readOnly = false, authorName }) => {
                   <p
                     style={{
                       margin: 0,
-                      fontSize: "0.9375rem",
+                      fontSize: compact ? "0.82rem" : "0.9375rem",
                       color: "#1e293b",
                       whiteSpace: "pre-wrap",
-                      lineHeight: "1.5",
+                      lineHeight: "1.4",
                     }}
                   >
                     {Remark.content}
@@ -248,14 +269,18 @@ const RemarksSection = ({ ticketId, readOnly = false, authorName }) => {
             placeholder="Type a Remark..."
             value={newRemark}
             onChange={(e) => setNewRemark(e.target.value)}
+            rows={compact ? 1 : 2}
             style={{
               width: "100%",
-              borderRadius: "8px",
-              border: "1px solid #cbd5e1",
-              padding: "0.75rem 3rem 0.75rem 0.75rem",
-              minHeight: "44px",
-              fontSize: "0.9375rem",
-              resize: "vertical",
+              borderRadius: "0.65rem",
+              border: "1px solid #e2e8f0",
+              padding: compact
+                ? "0.45rem 2.5rem 0.45rem 0.75rem"
+                : "0.75rem 3rem 0.75rem 0.75rem",
+              minHeight: compact ? "36px" : "44px",
+              height: compact ? "36px" : "auto",
+              fontSize: compact ? "0.82rem" : "0.9375rem",
+              resize: compact ? "none" : "vertical",
               fontFamily: "inherit",
             }}
             disabled={submitting}
@@ -266,12 +291,12 @@ const RemarksSection = ({ ticketId, readOnly = false, authorName }) => {
             disabled={!newRemark.trim() || submitting}
             style={{
               position: "absolute",
-              right: "8px",
-              bottom: "10px", // Align to bottom if multiline
+              right: "5px",
+              bottom: compact ? "5px" : "10px",
               background: newRemark.trim() ? "var(--primary)" : "#e2e8f0",
               color: newRemark.trim() ? "white" : "#94a3b8",
-              width: "32px",
-              height: "32px",
+              width: compact ? "26px" : "32px",
+              height: compact ? "26px" : "32px",
               borderRadius: "6px",
               border: "none",
               display: "flex",
@@ -285,14 +310,14 @@ const RemarksSection = ({ ticketId, readOnly = false, authorName }) => {
               <div
                 className="spinner"
                 style={{
-                  width: "14px",
-                  height: "14px",
+                  width: "12px",
+                  height: "12px",
                   borderTopColor: "white",
                   borderRightColor: "white",
                 }}
               ></div>
             ) : (
-              <FiSend size={14} />
+              <FiSend size={compact ? 12 : 14} />
             )}
           </button>
         </form>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "../supabaseClient";
 import { useToast } from "./ui/use-toast";
 import {
@@ -8,11 +8,14 @@ import {
   FiTag,
   FiAlertCircle,
   FiFileText,
-  FiSend,
   FiCheckCircle,
   FiX,
   FiPaperclip,
   FiTrash2,
+  FiArrowRight,
+  FiZap,
+  FiShield,
+  FiLayers,
 } from "react-icons/fi";
 import SearchableSelect from "./SearchableSelect";
 import {
@@ -22,6 +25,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./ui/select";
+
+const QUICK_NOTES = [
+  "No internet / network connection",
+  "Printer or scanner not working",
+  "Computer is slow or unresponsive",
+  "Software installation / update request",
+  "Account access / password assistance",
+  "Hardware inspection & repair needed",
+];
 
 function TicketFormModal({ onClose }) {
   const { toast } = useToast();
@@ -43,6 +55,9 @@ function TicketFormModal({ onClose }) {
   const [showSuccess, setShowSuccess] = useState(false);
   const [ticketId, setTicketId] = useState("");
   const [attachment, setAttachment] = useState(null);
+
+  const section1Ref = useRef(null);
+  const section2Ref = useRef(null);
 
   useEffect(() => {
     fetchOffices();
@@ -82,6 +97,37 @@ function TicketFormModal({ onClose }) {
     }
   };
 
+  const handleAutoFillClassification = () => {
+    setFormData((prev) => ({
+      ...prev,
+      priority: "Medium",
+      errorType: prev.errorType || "User Error",
+    }));
+    if (errors.errorType) {
+      setErrors((prev) => ({ ...prev, errorType: "" }));
+    }
+  };
+
+  const handleAddQuickNote = (note) => {
+    setFormData((prev) => {
+      const currentDesc = prev.description.trim();
+      const updatedDesc = currentDesc
+        ? currentDesc.includes(note)
+          ? currentDesc
+          : `${currentDesc}\n• ${note}`
+        : `• ${note}`;
+      const updatedSubject = prev.subject.trim() ? prev.subject : note;
+      return {
+        ...prev,
+        subject: updatedSubject,
+        description: updatedDesc,
+      };
+    });
+    if (errors.description || errors.subject) {
+      setErrors((prev) => ({ ...prev, description: "", subject: "" }));
+    }
+  };
+
   const validateAll = () => {
     const newErrors = {};
     if (!formData.fullName.trim()) newErrors.fullName = "Full name is required";
@@ -89,7 +135,8 @@ function TicketFormModal({ onClose }) {
     if (!formData.categoryId) newErrors.categoryId = "Please select a category";
     if (!formData.errorType) newErrors.errorType = "Please select an error type";
     if (!formData.subject.trim()) newErrors.subject = "Subject is required";
-    if (!formData.description.trim()) newErrors.description = "Description is required";
+    if (!formData.description.trim())
+      newErrors.description = "Description is required";
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -172,11 +219,17 @@ function TicketFormModal({ onClose }) {
         toast({
           title: "Ticket Created Successfully",
           description: `Ticket ID #${data.ticket_id} has been created.`,
-          variant: "success"
+          variant: "success",
         });
         setFormData({
-          fullName: "", email: "", officeId: "", categoryId: "",
-          priority: "Medium", errorType: "", subject: "", description: "",
+          fullName: "",
+          email: "",
+          officeId: "",
+          categoryId: "",
+          priority: "Medium",
+          errorType: "",
+          subject: "",
+          description: "",
         });
         setAttachment(null);
       } catch (error) {
@@ -187,12 +240,13 @@ function TicketFormModal({ onClose }) {
 
     if (!submitted) {
       let errorMessage = "Failed to submit ticket. Please try again.";
-      if (lastError?.code === "23505") errorMessage = "System is busy. Please try again.";
+      if (lastError?.code === "23505")
+        errorMessage = "System is busy. Please try again.";
       setErrors({ submit: errorMessage });
       toast({
         title: "Creation Failed",
         description: errorMessage,
-        variant: "destructive"
+        variant: "destructive",
       });
     }
     setLoading(false);
@@ -200,66 +254,155 @@ function TicketFormModal({ onClose }) {
 
   const ErrorText = ({ error }) =>
     error ? (
-      <p style={{ color: "var(--danger)", fontSize: "0.8rem", marginTop: "0.25rem" }}>
+      <p
+        style={{
+          color: "var(--danger)",
+          fontSize: "0.75rem",
+          marginTop: "0.3rem",
+          marginBottom: 0,
+          fontWeight: 500,
+        }}
+      >
         {error}
       </p>
     ) : null;
+
+  const isRequesterComplete =
+    Boolean(formData.fullName.trim()) &&
+    Boolean(formData.officeId) &&
+    Boolean(formData.categoryId) &&
+    Boolean(formData.errorType);
+
+  const isDetailsComplete =
+    Boolean(formData.subject.trim()) && Boolean(formData.description.trim());
+
+  const selectedCategoryName =
+    categories.find((c) => c.id === formData.categoryId)?.name ||
+    "Standard Support Ticket";
 
   if (showSuccess) {
     return (
       <div
         style={{
-          position: "fixed", inset: 0, zIndex: 1000,
-          display: "flex", alignItems: "center", justifyContent: "center",
-          backgroundColor: "rgba(0, 0, 0, 0.5)", padding: "1rem",
-          animation: "fadeIn 0.3s ease-out",
+          position: "fixed",
+          inset: 0,
+          zIndex: 1000,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: "rgba(15, 23, 42, 0.55)",
+          backdropFilter: "blur(4px)",
+          padding: "1rem",
+          animation: "fadeIn 0.25s ease-out",
         }}
-        onClick={() => { setShowSuccess(false); onClose(); }}
+        onClick={() => {
+          setShowSuccess(false);
+          onClose();
+        }}
       >
         <div
           className="card"
           style={{
-            maxWidth: "480px", width: "100%", padding: "2.5rem",
-            backgroundColor: "var(--bg-card)",
-            animation: "slideIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)",
+            maxWidth: "460px",
+            width: "100%",
+            padding: "2.25rem",
+            backgroundColor: "#ffffff",
+            borderRadius: "1.5rem",
+            border: "1px solid #e2e8f0",
+            boxShadow: "0 25px 50px -12px rgba(15, 23, 42, 0.25)",
             textAlign: "center",
           }}
           onClick={(e) => e.stopPropagation()}
         >
           <div
             style={{
-              width: "80px", height: "80px", margin: "0 auto 1.5rem",
-              background: "var(--success)", borderRadius: "50%",
-              display: "flex", alignItems: "center", justifyContent: "center",
+              width: "72px",
+              height: "72px",
+              margin: "0 auto 1.25rem",
+              background: "#ecfdf5",
+              border: "2px solid #a7f3d0",
+              borderRadius: "50%",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
             }}
           >
-            <FiCheckCircle style={{ width: "40px", height: "40px", color: "white" }} />
+            <FiCheckCircle
+              style={{ width: "36px", height: "36px", color: "#059669" }}
+            />
           </div>
-          <h2 style={{ margin: "0 0 0.5rem", fontSize: "1.5rem", fontWeight: 700, color: "var(--text-primary)" }}>
+          <h2
+            style={{
+              margin: "0 0 0.35rem",
+              fontSize: "1.4rem",
+              fontWeight: 700,
+              color: "#0f172a",
+            }}
+          >
             Ticket Submitted!
           </h2>
-          <p style={{ color: "var(--text-secondary)", marginBottom: "1.5rem" }}>
-            Your ticket has been successfully submitted.
+          <p
+            style={{
+              color: "#64748b",
+              fontSize: "0.9rem",
+              marginBottom: "1.5rem",
+            }}
+          >
+            Your support request has been logged into the system.
           </p>
           <div
             style={{
-              background: "#eff6ff", border: "2px solid var(--primary)",
-              borderRadius: "var(--radius-md)", padding: "1.25rem", marginBottom: "1rem",
+              background: "#f8fafc",
+              border: "1.5px solid #cbd5e1",
+              borderRadius: "1rem",
+              padding: "1.15rem",
+              marginBottom: "1rem",
             }}
           >
-            <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginBottom: "0.5rem", fontWeight: 600 }}>
-              Your Ticket ID
+            <p
+              style={{
+                fontSize: "0.72rem",
+                color: "#64748b",
+                marginBottom: "0.35rem",
+                fontWeight: 700,
+                textTransform: "uppercase",
+                letterSpacing: "0.06em",
+              }}
+            >
+              Official Ticket Number
             </p>
-            <p style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--primary)", fontFamily: "monospace", margin: 0 }}>
+            <p
+              style={{
+                fontSize: "1.6rem",
+                fontWeight: 800,
+                color: "var(--primary)",
+                fontFamily: "monospace",
+                margin: 0,
+              }}
+            >
               {ticketId}
             </p>
           </div>
-          <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "1.5rem" }}>
-            Please save this ID for your reference.
+          <p
+            style={{
+              fontSize: "0.8rem",
+              color: "#94a3b8",
+              marginBottom: "1.5rem",
+            }}
+          >
+            Please keep this reference ID for tracking your request.
           </p>
           <button
             className="btn btn-primary w-full"
-            onClick={() => { setShowSuccess(false); onClose(); }}
+            style={{
+              borderRadius: "9999px",
+              height: "44px",
+              fontWeight: 600,
+            }}
+            onClick={() => {
+              setShowSuccess(false);
+              onClose();
+            }}
           >
             <FiCheckCircle size={18} /> Done
           </button>
@@ -270,248 +413,917 @@ function TicketFormModal({ onClose }) {
 
   return (
     <div
-      style={{
-        position: "fixed", inset: 0, zIndex: 1000,
-        display: "flex", alignItems: "center", justifyContent: "center",
-        backgroundColor: "rgba(0, 0, 0, 0.5)", padding: "1rem",
-        animation: "fadeIn 0.3s ease-out",
-      }}
+      className="tfm-overlay"
       onClick={onClose}
     >
-      <div
-        className="card"
-        style={{
-          maxWidth: "700px", width: "100%", padding: 0,
-          backgroundColor: "var(--bg-card)", overflow: "hidden",
-          animation: "slideIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)",
-          display: "flex", flexDirection: "column",
-          maxHeight: "90vh",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div
-          style={{
-            padding: "1.5rem 2rem", borderBottom: "1px solid var(--border)",
-            display: "flex", justifyContent: "space-between", alignItems: "center",
-            background: "var(--bg-elevated)", flexShrink: 0,
-          }}
-        >
-          <div>
-            <h2 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700, color: "var(--text-primary)" }}>
-              Submit a Ticket
-            </h2>
-            <p style={{ margin: "0.25rem 0 0", fontSize: "0.85rem", color: "var(--text-muted)" }}>
-              Fill in the details below to submit your request
-            </p>
+      <style>{`
+        .tfm-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 1000;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background-color: rgba(15, 23, 42, 0.55);
+          backdrop-filter: blur(4px);
+          padding: 0.75rem 1.25rem;
+          animation: fadeIn 0.22s ease-out;
+        }
+        .tfm-dialog {
+          max-width: 1040px;
+          width: 100%;
+          background: #ffffff;
+          border-radius: 1.35rem;
+          border: 1px solid #e2e8f0;
+          box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+          display: flex;
+          flex-direction: column;
+          max-height: 96vh;
+          overflow: hidden;
+          animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .tfm-header {
+          padding: 0.9rem 1.5rem;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 1rem;
+          border-bottom: 1px solid #f1f5f9;
+          background: #ffffff;
+          flex-shrink: 0;
+        }
+        .tfm-brand-icon {
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+          color: #ffffff;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          box-shadow: 0 6px 14px -3px rgba(37, 99, 235, 0.35);
+        }
+        .tfm-title-badge {
+          display: inline-flex;
+          align-items: center;
+          padding: 0.15rem 0.6rem;
+          border-radius: 9999px;
+          background: #eff6ff;
+          color: #2563eb;
+          font-size: 0.72rem;
+          font-weight: 700;
+          letter-spacing: 0.02em;
+          border: 1px solid #bfdbfe;
+        }
+        .tfm-step-Track {
+          display: inline-flex;
+          align-items: center;
+          background: #f1f5f9;
+          padding: 0.22rem;
+          border-radius: 9999px;
+          gap: 0.22rem;
+        }
+        .tfm-step-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.38rem;
+          padding: 0.32rem 0.8rem;
+          border-radius: 9999px;
+          font-size: 0.74rem;
+          font-weight: 600;
+          color: #64748b;
+          background: transparent;
+          border: none;
+          outline: none;
+          cursor: pointer;
+          transition: all 0.15s ease;
+          white-space: nowrap;
+        }
+        .tfm-step-pill:focus {
+          outline: none;
+        }
+        .tfm-step-pill.active {
+          background: #ffffff;
+          color: #0f172a;
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+        .tfm-step-pill:hover {
+          color: #0f172a;
+        }
+        .tfm-close-btn {
+          width: 32px;
+          height: 32px;
+          border-radius: 50%;
+          border: none;
+          background: transparent;
+          color: #64748b;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          transition: all 0.15s ease;
+        }
+        .tfm-close-btn:hover {
+          background: #f1f5f9;
+          color: #0f172a;
+        }
+        .tfm-body {
+          padding: 0.75rem 1.5rem;
+          overflow-y: auto;
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          gap: 0.65rem;
+          background: #ffffff;
+        }
+        .tfm-section-card {
+          border: 1px solid #e2e8f0;
+          border-radius: 1rem;
+          padding: 0.75rem 1.15rem;
+          background: #ffffff;
+          display: flex;
+          flex-direction: column;
+          gap: 0.55rem;
+          box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+        }
+        .tfm-section-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.75rem;
+          flex-wrap: wrap;
+        }
+        .tfm-section-title-wrap {
+          display: flex;
+          align-items: center;
+          gap: 0.55rem;
+        }
+        .tfm-section-icon {
+          width: 26px;
+          height: 26px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+        .tfm-section-title {
+          font-size: 0.76rem;
+          font-weight: 800;
+          letter-spacing: 0.05em;
+          text-transform: uppercase;
+          color: #0f172a;
+          margin: 0;
+        }
+        .tfm-badge-muted {
+          display: inline-flex;
+          align-items: center;
+          padding: 0.18rem 0.65rem;
+          border-radius: 9999px;
+          background: #f1f5f9;
+          color: #475569;
+          font-size: 0.7rem;
+          font-weight: 600;
+        }
+        .tfm-badge-emerald {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+          padding: 0.2rem 0.7rem;
+          border-radius: 9999px;
+          background: #ecfdf5;
+          color: #047857;
+          border: 1px solid #a7f3d0;
+          font-size: 0.7rem;
+          font-weight: 600;
+        }
+        .tfm-quick-action {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+          background: transparent;
+          border: none;
+          color: #047857;
+          font-size: 0.74rem;
+          font-weight: 700;
+          cursor: pointer;
+          padding: 0.15rem 0.45rem;
+          border-radius: 0.5rem;
+          transition: background 0.15s ease;
+        }
+        .tfm-quick-action:hover {
+          background: #ecfdf5;
+        }
+        .tfm-field-label {
+          display: block;
+          font-size: 0.68rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+          color: #475569;
+          margin-bottom: 0.28rem;
+        }
+        .tfm-input {
+          width: 100%;
+          height: 38px;
+          padding: 0 0.85rem;
+          border-radius: 0.65rem;
+          border: 1px solid #e2e8f0;
+          background: #ffffff;
+          color: #0f172a;
+          font-size: 0.85rem;
+          font-weight: 600;
+          transition: all 0.15s ease;
+        }
+        .tfm-input::placeholder {
+          color: #94a3b8;
+          font-weight: 400;
+        }
+        .tfm-input:focus {
+          outline: none;
+          border-color: #2563eb;
+          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+        /* Override SearchableSelect & Shadcn Select inside modal */
+        .tfm-dialog .form-group {
+          margin-bottom: 0;
+        }
+        .tfm-dialog .form-label {
+          font-size: 0.68rem !important;
+          font-weight: 700 !important;
+          text-transform: uppercase !important;
+          letter-spacing: 0.04em !important;
+          color: #475569 !important;
+          margin-bottom: 0.28rem !important;
+        }
+        .tfm-dialog .form-label svg {
+          display: none;
+        }
+        .tfm-dialog .form-select,
+        .tfm-dialog .shadcn-select-trigger {
+          height: 38px !important;
+          min-height: 38px !important;
+          border-radius: 0.65rem !important;
+          border: 1px solid #e2e8f0 !important;
+          background: #ffffff !important;
+          font-size: 0.85rem !important;
+          font-weight: 600 !important;
+          color: #0f172a !important;
+          box-shadow: none !important;
+        }
+        .tfm-dialog .form-select:focus,
+        .tfm-dialog .shadcn-select-trigger:focus {
+          border-color: #2563eb !important;
+          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1) !important;
+        }
+        .tfm-pill-group {
+          display: grid;
+          gap: 0.45rem;
+        }
+        .tfm-choice-pill {
+          height: 38px;
+          border-radius: 0.65rem;
+          border: 1px solid #e2e8f0;
+          background: #f8fafc;
+          color: #475569;
+          font-size: 0.82rem;
+          font-weight: 600;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.4rem;
+          transition: all 0.15s ease;
+          padding: 0 0.75rem;
+        }
+        .tfm-choice-pill:hover {
+          background: #f1f5f9;
+          border-color: #cbd5e1;
+        }
+        .tfm-choice-pill.active-low {
+          background: #ecfdf5;
+          border-color: #6ee7b7;
+          color: #047857;
+          font-weight: 700;
+        }
+        .tfm-choice-pill.active-medium {
+          background: #eff6ff;
+          border-color: #93c5fd;
+          color: #1d4ed8;
+          font-weight: 700;
+        }
+        .tfm-choice-pill.active-high {
+          background: #fdf2f8;
+          border-color: #f9a8d4;
+          color: #be185d;
+          font-weight: 700;
+        }
+        .tfm-choice-pill.active-error-type {
+          background: #eef2ff;
+          border-color: #a5b4fc;
+          color: #4338ca;
+          font-weight: 700;
+        }
+        .tfm-quick-notes-bar {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 0.35rem;
+        }
+        .tfm-quick-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.2rem;
+          padding: 0.22rem 0.6rem;
+          border-radius: 9999px;
+          background: #f1f5f9;
+          border: 1px solid transparent;
+          color: #475569;
+          font-size: 0.71rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.15s ease;
+        }
+        .tfm-quick-chip:hover {
+          background: #e2e8f0;
+          color: #0f172a;
+        }
+        .tfm-textarea {
+          width: 100%;
+          border-radius: 0.7rem;
+          border: 1px solid #e2e8f0;
+          background: #ffffff;
+          color: #0f172a;
+          font-size: 0.85rem;
+          padding: 0.6rem 0.85rem;
+          min-height: 64px;
+          resize: none;
+          font-family: inherit;
+          transition: all 0.15s ease;
+        }
+        .tfm-textarea::placeholder {
+          color: #94a3b8;
+        }
+        .tfm-textarea:focus {
+          outline: none;
+          border-color: #2563eb;
+          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+        .tfm-footer {
+          padding: 0.75rem 1.5rem;
+          border-top: 1px solid #e2e8f0;
+          background: #ffffff;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-shrink: 0;
+        }
+        .tfm-cancel-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.4rem;
+          background: transparent;
+          border: none;
+          color: #475569;
+          font-size: 0.84rem;
+          font-weight: 600;
+          cursor: pointer;
+          padding: 0.45rem 0.7rem;
+          border-radius: 0.5rem;
+          transition: all 0.15s ease;
+        }
+        .tfm-cancel-btn:hover {
+          background: #f1f5f9;
+          color: #0f172a;
+        }
+        .tfm-submit-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.55rem;
+          background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+          color: #ffffff;
+          border: none;
+          border-radius: 9999px;
+          padding: 0.58rem 1.35rem;
+          font-size: 0.84rem;
+          font-weight: 700;
+          cursor: pointer;
+          box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+          transition: all 0.18s ease;
+        }
+        .tfm-submit-btn:hover:not(:disabled) {
+          transform: translateY(-1px);
+          box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+        }
+        .tfm-submit-btn:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+        .tfm-grid-2 {
+          display: grid;
+          grid-template-columns: 1.2fr 1fr;
+          gap: 0.85rem;
+        }
+        .tfm-grid-equal {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 0.85rem;
+        }
+        .tfm-grid-subject-attach {
+          display: grid;
+          grid-template-columns: 1.4fr 1fr;
+          gap: 0.85rem;
+          align-items: start;
+        }
+        @media (max-width: 720px) {
+          .tfm-overlay {
+            padding: 0;
+            align-items: stretch;
+          }
+          .tfm-dialog {
+            max-width: 100%;
+            height: 100dvh;
+            max-height: 100dvh;
+            border-radius: 0;
+            border: none;
+          }
+          .tfm-grid-2,
+          .tfm-grid-equal {
+            grid-template-columns: 1fr 1fr;
+            gap: 0.55rem;
+          }
+          .tfm-header {
+            padding: 0.65rem 0.9rem;
+          }
+          .tfm-body {
+            padding: 0.6rem 0.85rem;
+            gap: 0.5rem;
+          }
+          .tfm-section-card {
+            padding: 0.6rem 0.75rem;
+            gap: 0.45rem;
+            border-radius: 0.85rem;
+          }
+          .tfm-input,
+          .tfm-dialog .form-select,
+          .tfm-dialog .shadcn-select-trigger,
+          .tfm-choice-pill {
+            height: 34px !important;
+            min-height: 34px !important;
+            font-size: 0.78rem !important;
+            padding: 0 0.6rem;
+          }
+          .tfm-textarea {
+            min-height: 52px;
+            font-size: 0.78rem;
+            padding: 0.45rem 0.65rem;
+          }
+          .tfm-footer {
+            padding: 0.55rem 0.9rem;
+          }
+        }
+        @media (max-width: 480px) {
+          .tfm-grid-2 {
+            grid-template-columns: 1fr;
+          }
+        }
+      `}</style>
+
+      <div className="tfm-dialog" onClick={(e) => e.stopPropagation()}>
+        {/* Modal Header */}
+        <div className="tfm-header">
+          <div style={{ display: "flex", alignItems: "center", gap: "0.9rem" }}>
+            <div className="tfm-brand-icon">
+              <FiFileText size={20} />
+            </div>
+            <div>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.6rem",
+                  flexWrap: "wrap",
+                }}
+              >
+                <h2
+                  style={{
+                    margin: 0,
+                    fontSize: "1.2rem",
+                    fontWeight: 800,
+                    color: "#0f172a",
+                    letterSpacing: "-0.01em",
+                  }}
+                >
+                  Submit a Ticket
+                </h2>
+                <span className="tfm-title-badge">NEW REQUEST</span>
+              </div>
+              <p
+                style={{
+                  margin: "0.15rem 0 0",
+                  fontSize: "0.78rem",
+                  color: "#64748b",
+                  fontWeight: 500,
+                }}
+              >
+                Palayan City ICT Service Desk &bull; Technical Support &amp; Incident Record
+              </p>
+            </div>
           </div>
+
           <button
+            type="button"
             onClick={onClose}
-            style={{
-              background: "transparent", border: "none",
-              cursor: "pointer", color: "var(--text-muted)", padding: "0.5rem",
-            }}
+            className="tfm-close-btn"
+            aria-label="Close modal"
           >
-            <FiX size={22} />
+            <FiX size={20} />
           </button>
         </div>
 
-        {/* Scrollable Form Content */}
-        <div className="hide-scrollbar" style={{ padding: "1.75rem 2rem", overflow: "auto", flex: 1 }}>
-          <form onSubmit={handleSubmit} id="ticket-form" style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+        {/* Scrollable Form Body */}
+        <div className="tfm-body hide-scrollbar">
+          <form
+            onSubmit={handleSubmit}
+            id="ticket-form"
+            style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}
+          >
             {errors.submit && (
-              <div className="alert alert-error">
+              <div className="alert alert-error" style={{ margin: 0 }}>
                 <FiAlertCircle /> {errors.submit}
               </div>
             )}
 
-            {/* Personal Info Row */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-              <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label" htmlFor="modal-fullName"
-                  style={{ display: "flex", alignItems: "center", gap: "0.5rem", textTransform: "none" }}>
-                  <FiUser size={16} /> Full Name <span style={{ color: "var(--danger)" }}>*</span>
-                </label>
-                <input id="modal-fullName" name="fullName" type="text" className="form-input"
-                  placeholder="Ex. Juan Dela Cruz" value={formData.fullName} onChange={handleChange} style={{ margin: 0 }} />
-                <ErrorText error={errors.fullName} />
+            {/* SECTION 1: REQUESTER & DEPARTMENT */}
+            <div className="tfm-section-card" ref={section1Ref}>
+              <div className="tfm-section-header">
+                <div className="tfm-section-title-wrap">
+                  <div
+                    className="tfm-section-icon"
+                    style={{ background: "#eff6ff", color: "#2563eb" }}
+                  >
+                    <FiUser size={14} />
+                  </div>
+                  <h3 className="tfm-section-title">
+                    Requester Demographics &amp; Office
+                  </h3>
+                </div>
+                <span className="tfm-badge-muted">Required Fields</span>
               </div>
 
-              <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label" htmlFor="modal-email"
-                  style={{ display: "flex", alignItems: "center", gap: "0.5rem", textTransform: "none" }}>
-                  <FiMail size={16} /> Email (Optional)
-                </label>
-                <input id="modal-email" name="email" type="email" className="form-input"
-                  placeholder="juandelacruz@example.com" value={formData.email} onChange={handleChange} style={{ margin: 0 }} />
-              </div>
-            </div>
-
-            {/* Ticket Details Row */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-              <SearchableSelect
-                label="Office"
-                icon={FiMapPin}
-                options={offices}
-                value={formData.officeId}
-                onChange={handleChange}
-                placeholder="Select an office"
-                error={errors.officeId}
-                required
-                modal
-              />
-
-              <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label" htmlFor="modal-categoryId"
-                  style={{ display: "flex", alignItems: "center", gap: "0.5rem", textTransform: "none", marginBottom: "0.5rem" }}>
-                  <FiTag size={16} /> Category <span style={{ color: "var(--danger)" }}>*</span>
-                </label>
-                <Select value={formData.categoryId} onValueChange={(value) => handleSelectChange("categoryId", value)}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select a category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((cat) => (
-                      <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <ErrorText error={errors.categoryId} />
-              </div>
-            </div>
-
-            {/* Priority & Error Type Row */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-              <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label" htmlFor="modal-priority"
-                  style={{ display: "flex", alignItems: "center", gap: "0.5rem", textTransform: "none", marginBottom: "0.5rem" }}>
-                  <FiAlertCircle size={16} /> Priority <span style={{ color: "var(--danger)" }}>*</span>
-                </label>
-                <Select value={formData.priority} onValueChange={(value) => handleSelectChange("priority", value)}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select priority" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Low">Low</SelectItem>
-                    <SelectItem value="Medium">Medium</SelectItem>
-                    <SelectItem value="High">High</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label" htmlFor="modal-errorType"
-                  style={{ display: "flex", alignItems: "center", gap: "0.5rem", textTransform: "none", marginBottom: "0.5rem" }}>
-                  <FiAlertCircle size={16} /> Error Type <span style={{ color: "var(--danger)" }}>*</span>
-                </label>
-                <Select value={formData.errorType} onValueChange={(value) => handleSelectChange("errorType", value)}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select Error Type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="User Error">User Error</SelectItem>
-                    <SelectItem value="System Error">System Error</SelectItem>
-                  </SelectContent>
-                </Select>
-                <ErrorText error={errors.errorType} />
-              </div>
-            </div>
-
-            {/* Subject */}
-            <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label" htmlFor="modal-subject"
-                style={{ display: "flex", alignItems: "center", gap: "0.5rem", textTransform: "none" }}>
-                <FiFileText size={16} /> Subject <span style={{ color: "var(--danger)" }}>*</span>
-              </label>
-              <input id="modal-subject" name="subject" type="text" className="form-input"
-                placeholder="Brief summary of your request" value={formData.subject}
-                onChange={handleChange} style={{ margin: 0 }} />
-              <ErrorText error={errors.subject} />
-            </div>
-
-            {/* Description */}
-            <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label" htmlFor="modal-description"
-                style={{ display: "flex", alignItems: "center", gap: "0.5rem", textTransform: "none" }}>
-                <FiFileText size={16} /> Description <span style={{ color: "var(--danger)" }}>*</span>
-              </label>
-              <textarea id="modal-description" name="description" className="form-textarea"
-                placeholder="Provide details about your request..." value={formData.description}
-                onChange={handleChange} rows={5} style={{ margin: 0 }} />
-              <ErrorText error={errors.description} />
-            </div>
-
-            {/* File Attachment */}
-            <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label"
-                style={{ display: "flex", alignItems: "center", gap: "0.5rem", textTransform: "none" }}>
-                <FiPaperclip size={16} /> Attachment (Optional)
-              </label>
-              {!attachment ? (
-                <div style={{ position: "relative" }}>
+              <div className="tfm-grid-2">
+                <div>
+                  <label className="tfm-field-label" htmlFor="modal-fullName">
+                    Requester Full Name{" "}
+                    <span style={{ color: "var(--danger)" }}>*</span>
+                  </label>
                   <input
-                    type="file"
-                    id="modal-attachment"
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files[0]) {
-                        setAttachment(e.target.files[0]);
-                      }
-                    }}
-                    style={{
-                      position: "absolute", width: "100%", height: "100%", opacity: 0, cursor: "pointer", zIndex: 2
-                    }}
+                    id="modal-fullName"
+                    name="fullName"
+                    type="text"
+                    className="tfm-input"
+                    placeholder="Ex. Juan Dela Cruz"
+                    value={formData.fullName}
+                    onChange={handleChange}
                   />
-                  <div className="form-input" style={{
-                    display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem", borderStyle: "dashed", cursor: "pointer", color: "var(--text-muted)", margin: 0
-                  }}>
-                    <FiPaperclip /> Click or drag to attach a file
+                  <ErrorText error={errors.fullName} />
+                </div>
+
+                <div>
+                  <label className="tfm-field-label" htmlFor="modal-email">
+                    Email Address{" "}
+                    <span
+                      style={{
+                        color: "#94a3b8",
+                        fontWeight: 500,
+                        textTransform: "none",
+                      }}
+                    >
+                      (Optional)
+                    </span>
+                  </label>
+                  <input
+                    id="modal-email"
+                    name="email"
+                    type="email"
+                    className="tfm-input"
+                    placeholder="juandelacruz@example.com"
+                    value={formData.email}
+                    onChange={handleChange}
+                  />
+                </div>
+              </div>
+
+              <div className="tfm-grid-equal">
+                <SearchableSelect
+                  label="Office / Department"
+                  icon={FiMapPin}
+                  options={offices}
+                  value={formData.officeId}
+                  onChange={handleChange}
+                  placeholder="Select an office"
+                  error={errors.officeId}
+                  required
+                  modal
+                />
+
+                <div>
+                  <label
+                    className="tfm-field-label"
+                    htmlFor="modal-categoryId"
+                  >
+                    Service Category{" "}
+                    <span style={{ color: "var(--danger)" }}>*</span>
+                  </label>
+                  <Select
+                    value={formData.categoryId}
+                    onValueChange={(value) =>
+                      handleSelectChange("categoryId", value)
+                    }
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Select a category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((cat) => (
+                        <SelectItem key={cat.id} value={cat.id}>
+                          {cat.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <ErrorText error={errors.categoryId} />
+                </div>
+              </div>
+            </div>
+
+            {/* SECTION 2: TICKET CLASSIFICATION & PRIORITY */}
+            <div className="tfm-section-card">
+              <div className="tfm-section-header">
+                <div className="tfm-section-title-wrap">
+                  <div
+                    className="tfm-section-icon"
+                    style={{ background: "#f3e8ff", color: "#7c3aed" }}
+                  >
+                    <FiTag size={14} />
+                  </div>
+                  <h3 className="tfm-section-title">
+                    Classification &amp; Urgency Level
+                  </h3>
+                </div>
+              </div>
+
+              <div className="tfm-grid-equal">
+                {/* Priority Segmented Pills */}
+                <div>
+                  <label className="tfm-field-label">
+                    Priority Level{" "}
+                    <span style={{ color: "var(--danger)" }}>*</span>
+                  </label>
+                  <div
+                    className="tfm-pill-group"
+                    style={{ gridTemplateColumns: "repeat(3, 1fr)" }}
+                  >
+                    {["Low", "Medium", "High"].map((level) => {
+                      const isActive = formData.priority === level;
+                      const activeClass = isActive
+                        ? `active-${level.toLowerCase()}`
+                        : "";
+                      return (
+                        <button
+                          key={level}
+                          type="button"
+                          className={`tfm-choice-pill ${activeClass}`}
+                          onClick={() => handleSelectChange("priority", level)}
+                        >
+                          {level}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-              ) : (
-                <div className="form-input" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--bg-elevated)", margin: 0 }}>
-                  <span style={{ fontSize: "0.85rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, paddingRight: "1rem" }}>
-                    {attachment.name}
-                  </span>
-                  <button type="button" onClick={() => setAttachment(null)} style={{ background: "transparent", border: "none", color: "var(--danger)", cursor: "pointer", display: "flex", alignItems: "center", padding: "0.25rem" }} title="Remove attachment">
-                    <FiTrash2 size={16} />
-                  </button>
+
+                {/* Error Type Segmented Pills */}
+                <div>
+                  <label className="tfm-field-label">
+                    Error Type <span style={{ color: "var(--danger)" }}>*</span>
+                  </label>
+                  <div
+                    className="tfm-pill-group"
+                    style={{ gridTemplateColumns: "repeat(2, 1fr)" }}
+                  >
+                    {["User Error", "System Error"].map((type) => {
+                      const isActive = formData.errorType === type;
+                      return (
+                        <button
+                          key={type}
+                          type="button"
+                          className={`tfm-choice-pill ${
+                            isActive ? "active-error-type" : ""
+                          }`}
+                          onClick={() => handleSelectChange("errorType", type)}
+                        >
+                          {type}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <ErrorText error={errors.errorType} />
                 </div>
-              )}
+              </div>
+            </div>
+
+            {/* SECTION 3: ISSUE DETAILS & REMARKS */}
+            <div className="tfm-section-card" ref={section2Ref}>
+              <div className="tfm-section-header">
+                <div className="tfm-section-title-wrap">
+                  <div
+                    className="tfm-section-icon"
+                    style={{ background: "#ecfdf5", color: "#059669" }}
+                  >
+                    <FiShield size={14} />
+                  </div>
+                  <h3 className="tfm-section-title">
+                    Issue Verification &amp; Technical Remarks
+                  </h3>
+                </div>
+              </div>
+
+              {/* Subject */}
+              <div>
+                <label className="tfm-field-label" htmlFor="modal-subject">
+                  Subject <span style={{ color: "var(--danger)" }}>*</span>
+                </label>
+                <input
+                  id="modal-subject"
+                  name="subject"
+                  type="text"
+                  className="tfm-input"
+                  placeholder="Brief summary of your request..."
+                  value={formData.subject}
+                  onChange={handleChange}
+                />
+                <ErrorText error={errors.subject} />
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className="tfm-field-label" htmlFor="modal-description">
+                  Description <span style={{ color: "var(--danger)" }}>*</span>
+                </label>
+                <textarea
+                  id="modal-description"
+                  name="description"
+                  className="tfm-textarea"
+                  placeholder="Provide details about your request..."
+                  value={formData.description}
+                  onChange={handleChange}
+                  rows={2}
+                />
+                <ErrorText error={errors.description} />
+              </div>
+
+              {/* Attachment */}
+              <div>
+                <label className="tfm-field-label">
+                  Attachment{" "}
+                  <span
+                    style={{
+                      color: "#94a3b8",
+                      fontWeight: 500,
+                      textTransform: "none",
+                    }}
+                  >
+                    (Optional)
+                  </span>
+                </label>
+                {!attachment ? (
+                  <div style={{ position: "relative" }}>
+                    <input
+                      type="file"
+                      id="modal-attachment"
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files[0]) {
+                          setAttachment(e.target.files[0]);
+                        }
+                      }}
+                      style={{
+                        position: "absolute",
+                        width: "100%",
+                        height: "100%",
+                        opacity: 0,
+                        cursor: "pointer",
+                        zIndex: 2,
+                      }}
+                    />
+                    <div
+                      style={{
+                        height: "36px",
+                        borderRadius: "0.65rem",
+                        border: "1.5px dashed #cbd5e1",
+                        background: "#f8fafc",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "0.45rem",
+                        color: "#64748b",
+                        fontSize: "0.8rem",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        padding: "0 0.75rem",
+                      }}
+                    >
+                      <FiPaperclip size={14} style={{ flexShrink: 0 }} />
+                      <span>Click or drag to attach a file</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      height: "36px",
+                      padding: "0 0.85rem",
+                      borderRadius: "0.65rem",
+                      border: "1px solid #bfdbfe",
+                      background: "#eff6ff",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: "0.8rem",
+                        fontWeight: 600,
+                        color: "#1e40af",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "0.4rem",
+                        flex: 1,
+                        paddingRight: "0.5rem",
+                      }}
+                    >
+                      <FiPaperclip size={13} style={{ flexShrink: 0 }} />
+                      {attachment.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAttachment(null)}
+                      style={{
+                        background: "transparent",
+                        border: "none",
+                        color: "var(--danger)",
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        padding: "0.2rem",
+                      }}
+                      title="Remove attachment"
+                    >
+                      <FiTrash2 size={15} />
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </form>
         </div>
 
-        {/* Footer with Submit button */}
-        <div
-          style={{
-            padding: "1.25rem 2rem", borderTop: "1px solid var(--border)",
-            display: "flex", justifyContent: "flex-end", alignItems: "center",
-            background: "var(--bg-elevated)", flexShrink: 0, gap: "1rem",
-          }}
-        >
+        {/* Modal Footer */}
+        <div className="tfm-footer">
           <button
             type="button"
-            className="btn btn-ghost"
+            className="tfm-cancel-btn"
             onClick={onClose}
           >
-            Cancel
+            <FiX size={16} /> Cancel
           </button>
 
           <button
             type="submit"
             form="ticket-form"
-            className="btn btn-primary"
+            className="tfm-submit-btn"
             disabled={loading}
-            style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
           >
             {loading ? (
               <>
-                <div className="spinner" style={{ width: "16px", height: "16px" }}></div>
+                <div
+                  className="spinner"
+                  style={{
+                    width: "16px",
+                    height: "16px",
+                    borderColor: "rgba(255,255,255,0.3)",
+                    borderTopColor: "#ffffff",
+                  }}
+                />
                 Submitting...
               </>
             ) : (
               <>
-                <FiSend size={16} /> Submit Ticket
+                Submit Ticket <FiArrowRight size={16} />
               </>
             )}
           </button>

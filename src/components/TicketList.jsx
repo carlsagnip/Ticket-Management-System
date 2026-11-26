@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "../supabaseClient";
 import TicketDetails from "./TicketDetails";
 import jsPDF from "jspdf";
@@ -16,8 +16,10 @@ import {
   FiCalendar,
   FiDownload,
   FiChevronDown,
+  FiChevronUp,
   FiTag,
   FiPlus,
+  FiX,
 } from "react-icons/fi";
 import SearchableSelect from "../components/SearchableSelect";
 import TicketFormModal from "./TicketFormModal";
@@ -45,6 +47,41 @@ function TicketList({ categoryFilter: initialCategoryFilter = "All" }) {
   const [showOfficeDropdown, setShowOfficeDropdown] = useState(false);
   const [showTicketForm, setShowTicketForm] = useState(false);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
+  const listScrollRef = useRef(null);
+  const topCollapsibleRef = useRef(null);
+  const compressedBarRef = useRef(null);
+  const isScrolledRef = useRef(false);
+  const scrollLockRef = useRef(0);
+  const rafRef = useRef(null);
+
+  const handleListScroll = (e) => {
+    const top = e.currentTarget.scrollTop;
+    const now = Date.now();
+    if (now < scrollLockRef.current) return;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      if (!isScrolledRef.current && top > 55) {
+        isScrolledRef.current = true;
+        scrollLockRef.current = Date.now() + 240;
+        topCollapsibleRef.current?.classList.add("collapsed");
+        compressedBarRef.current?.classList.add("visible");
+      } else if (isScrolledRef.current && top <= 8) {
+        isScrolledRef.current = false;
+        scrollLockRef.current = Date.now() + 240;
+        topCollapsibleRef.current?.classList.remove("collapsed");
+        compressedBarRef.current?.classList.remove("visible");
+      }
+    });
+  };
+
+  const scrollToTop = () => {
+    if (listScrollRef.current) {
+      listScrollRef.current.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    isScrolledRef.current = false;
+    topCollapsibleRef.current?.classList.remove("collapsed");
+    compressedBarRef.current?.classList.remove("visible");
+  };
 
   useEffect(() => {
     fetchTickets();
@@ -446,86 +483,193 @@ function TicketList({ categoryFilter: initialCategoryFilter = "All" }) {
         minHeight: 0,
       }}
     >
-      {/* Statistics Cards - Responsive grid */}
-      <div
-        className="preview-stats-grid"
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-          gap: "1rem",
-          marginBottom: "1.5rem",
-          flexShrink: 0,
-        }}
-      >
-        <div className="stat-card">
-          <div className="stat-card-header">
-            <div className="stat-label">Total Tickets</div>
-            <div className="stat-icon" style={{ background: "#eff6ff" }}>
-              <FiFileText style={{ color: "#2563eb" }} />
+      {/* Collapsible Top Statistics Cards (palayan_transpo style) */}
+      <div ref={topCollapsibleRef} className="pt-collapsible-top">
+        <div
+          className="preview-stats-grid"
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+            gap: "0.75rem",
+            marginBottom: "0.85rem",
+            flexShrink: 0,
+          }}
+        >
+          <div
+            className="stat-card"
+            onClick={() => setStatusFilter("All")}
+            style={{
+              cursor: "pointer",
+              borderColor: statusFilter === "All" ? "#2563eb" : undefined,
+            }}
+          >
+            <div className="stat-card-header">
+              <div className="stat-label">Total Tickets</div>
+              <div className="stat-icon" style={{ background: "#eff6ff" }}>
+                <FiFileText style={{ color: "#2563eb" }} />
+              </div>
+            </div>
+            <div className="stat-value" style={{ color: "#2563eb" }}>
+              {stats.total}
             </div>
           </div>
-          <div className="stat-value" style={{ color: "#2563eb" }}>
-            {stats.total}
+          <div
+            className="stat-card"
+            onClick={() => setStatusFilter("Open")}
+            style={{
+              cursor: "pointer",
+              borderColor: statusFilter === "Open" ? "#1e40af" : undefined,
+            }}
+          >
+            <div className="stat-card-header">
+              <div className="stat-label">Open</div>
+              <div className="stat-icon" style={{ background: "#dbeafe" }}>
+                <FiAlertCircle style={{ color: "#1e40af" }} />
+              </div>
+            </div>
+            <div className="stat-value" style={{ color: "#1e40af" }}>
+              {stats.open}
+            </div>
+          </div>
+          <div
+            className="stat-card"
+            onClick={() => setStatusFilter("In Progress")}
+            style={{
+              cursor: "pointer",
+              borderColor: statusFilter === "In Progress" ? "#d97706" : undefined,
+            }}
+          >
+            <div className="stat-card-header">
+              <div className="stat-label">In Progress</div>
+              <div className="stat-icon" style={{ background: "#fed7aa" }}>
+                <FiClock style={{ color: "#92400e" }} />
+              </div>
+            </div>
+            <div className="stat-value" style={{ color: "#92400e" }}>
+              {stats.inProgress}
+            </div>
+          </div>
+          <div
+            className="stat-card"
+            onClick={() => setStatusFilter("Resolved")}
+            style={{
+              cursor: "pointer",
+              borderColor: statusFilter === "Resolved" ? "#059669" : undefined,
+            }}
+          >
+            <div className="stat-card-header">
+              <div className="stat-label">Resolved</div>
+              <div className="stat-icon" style={{ background: "#d1fae5" }}>
+                <FiCheckCircle style={{ color: "#065f46" }} />
+              </div>
+            </div>
+            <div className="stat-value" style={{ color: "#065f46" }}>
+              {stats.resolved}
+            </div>
           </div>
         </div>
-        <div className="stat-card">
-          <div className="stat-card-header">
-            <div className="stat-label">Open</div>
-            <div className="stat-icon" style={{ background: "#dbeafe" }}>
-              <FiAlertCircle style={{ color: "#1e40af" }} />
-            </div>
+      </div>
+
+      {/* Compressed Sticky Header Bar when Scrolled (palayan_transpo style) */}
+      <div ref={compressedBarRef} className="pt-compressed-bar">
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.5rem",
+            paddingBottom: "0.35rem",
+            borderBottom: "1px solid var(--border)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+            <span style={{ fontSize: "0.78rem", fontWeight: 800, color: "#0f172a" }}>
+              Tickets
+            </span>
+            <span
+              style={{
+                fontSize: "0.68rem",
+                fontWeight: 800,
+                padding: "0.08rem 0.45rem",
+                borderRadius: "9999px",
+                background: "#eff6ff",
+                color: "#2563eb",
+                border: "1px solid #bfdbfe",
+              }}
+            >
+              {filteredTickets.length}
+            </span>
           </div>
-          <div className="stat-value" style={{ color: "#1e40af" }}>
-            {stats.open}
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-card-header">
-            <div className="stat-label">In Progress</div>
-            <div className="stat-icon" style={{ background: "#fed7aa" }}>
-              <FiClock style={{ color: "#92400e" }} />
-            </div>
-          </div>
-          <div className="stat-value" style={{ color: "#92400e" }}>
-            {stats.inProgress}
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-card-header">
-            <div className="stat-label">Resolved</div>
-            <div className="stat-icon" style={{ background: "#d1fae5" }}>
-              <FiCheckCircle style={{ color: "#065f46" }} />
-            </div>
-          </div>
-          <div className="stat-value" style={{ color: "#065f46" }}>
-            {stats.resolved}
+
+          <div style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+            <button
+              type="button"
+              onClick={scrollToTop}
+              style={{
+                height: "28px",
+                padding: "0 0.55rem",
+                borderRadius: "0.5rem",
+                border: "1px solid var(--border)",
+                background: "white",
+                color: "#475569",
+                fontSize: "0.72rem",
+                fontWeight: 700,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.25rem",
+                cursor: "pointer",
+              }}
+              title="Expand top metrics"
+            >
+              <FiChevronUp size={13} /> Top
+            </button>
           </div>
         </div>
       </div>
 
       {/* Search and Filters Row */}
-      <div className="preview-filters" style={{ display: "flex", gap: "0.5rem", alignItems: "center", position: "relative", flexWrap: "nowrap" }}>
+      <div className="preview-filters" style={{ display: "flex", gap: "0.45rem", alignItems: "center", position: "relative", flexWrap: "nowrap", marginBottom: "0.45rem" }}>
         {/* Search Field */}
-        <div style={{ position: "relative", flex: "1", minWidth: "200px" }}>
+        <div style={{ position: "relative", flex: "1", minWidth: "160px" }}>
           <FiSearch
             style={{
               position: "absolute",
-              left: "1rem",
+              left: "0.85rem",
               top: "50%",
               transform: "translateY(-50%)",
               color: "var(--text-muted)",
-              width: "16px",
-              height: "16px",
+              width: "15px",
+              height: "15px",
             }}
           />
           <input
             type="text"
             className="form-input"
-            placeholder="Search tickets..."
+            placeholder="Search ticket ID, requester, office..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            style={{ paddingLeft: "2.5rem", margin: 0, height: "38px" }}
+            style={{ paddingLeft: "2.25rem", paddingRight: searchTerm ? "2rem" : "0.75rem", margin: 0, height: "36px", fontSize: "0.82rem" }}
           />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm("")}
+              style={{
+                position: "absolute",
+                right: "0.5rem",
+                top: "50%",
+                transform: "translateY(-50%)",
+                border: "none",
+                background: "transparent",
+                color: "var(--text-muted)",
+                cursor: "pointer",
+                display: "flex",
+                padding: "2px",
+              }}
+            >
+              <FiX size={14} />
+            </button>
+          )}
         </div>
 
         {/* Desktop Filter Buttons — hidden on mobile */}
@@ -713,6 +857,29 @@ function TicketList({ categoryFilter: initialCategoryFilter = "All" }) {
         )}
       </div>
 
+      {/* Segmented Status Filter Bar (palayan_transpo style) */}
+      <div style={{ marginBottom: "0.55rem", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
+        <div className="pt-segmented-bar">
+          {[
+            { key: "All", label: "All", count: stats.total },
+            { key: "Open", label: "Open", count: stats.open },
+            { key: "In Progress", label: "In Progress", count: stats.inProgress },
+            { key: "Resolved", label: "Resolved", count: stats.resolved },
+            { key: "Closed", label: "Closed", count: stats.closed },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setStatusFilter(tab.key)}
+              className={`pt-segmented-tab ${statusFilter === tab.key ? "active" : ""}`}
+            >
+              <span>{tab.label}</span>
+              <span className="pt-segmented-count">{tab.count}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Custom Date Picker - Shows when Custom Range is selected */}
       {showCustomDatePicker && dateFilter === "Custom" && (
         <div
@@ -778,12 +945,15 @@ function TicketList({ categoryFilter: initialCategoryFilter = "All" }) {
 
       {/* Scrollable Tickets Table Container */}
       <div
+        ref={listScrollRef}
+        onScroll={handleListScroll}
         style={{
           flex: 1,
           overflow: "auto",
           minHeight: 0,
           backgroundColor: "white",
-          borderRadius: "1rem",
+          borderRadius: "0.85rem",
+          border: "1px solid var(--border)",
         }}
       >
         {filteredTickets.length === 0 ? (
@@ -892,7 +1062,7 @@ function TicketList({ categoryFilter: initialCategoryFilter = "All" }) {
               </table>
             </div>
 
-            {/* Mobile Card View */}
+            {/* Mobile Card View (Compact palayan_transpo style) */}
             <div className="preview-mobile-cards">
               {filteredTickets.map((ticket) => (
                 <div
@@ -901,15 +1071,35 @@ function TicketList({ categoryFilter: initialCategoryFilter = "All" }) {
                   onClick={() => handleTicketClick(ticket)}
                 >
                   <div className="preview-card-top">
-                    <span className="preview-card-name">
-                      {ticket.full_name}
-                    </span>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", minWidth: 0 }}>
+                      <span className="preview-card-id">{ticket.ticket_id}</span>
+                      <span style={{ fontSize: "0.68rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                        {formatDate(ticket.created_at)}
+                      </span>
+                    </div>
                     <span className="preview-card-status">
                       {getStatusBadge(ticket.status)}
                     </span>
                   </div>
-                  <div className="preview-card-bottom">
-                    <span className="preview-card-id">{ticket.ticket_id}</span>
+
+                  <div
+                    style={{
+                      fontWeight: 700,
+                      fontSize: "0.86rem",
+                      color: "var(--text-primary)",
+                      marginBottom: "0.3rem",
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    {ticket.subject || "No Subject"}
+                  </div>
+
+                  <div className="preview-card-bottom" style={{ marginBottom: 0 }}>
+                    <span style={{ fontWeight: 600, color: "#334155" }}>
+                      {ticket.full_name}
+                    </span>
                     <span className="preview-card-divider">•</span>
                     <span className="preview-card-office">
                       {ticket.offices?.name || "N/A"}
@@ -918,21 +1108,9 @@ function TicketList({ categoryFilter: initialCategoryFilter = "All" }) {
                     <span className="preview-card-category">
                       {ticket.categories?.name || "N/A"}
                     </span>
-                    {ticket.error_type && (
-                      <>
-                        <span className="preview-card-divider">•</span>
-                        <span className="preview-card-category">
-                          {ticket.error_type}
-                        </span>
-                      </>
-                    )}
-                    <span className="preview-card-divider">•</span>
-                    <span className="preview-card-priority">
+                    <span style={{ marginLeft: "auto" }}>
                       {getPriorityBadge(ticket.priority)}
                     </span>
-                  </div>
-                  <div className="preview-card-date">
-                    {formatDate(ticket.created_at)}
                   </div>
                 </div>
               ))}
@@ -944,15 +1122,15 @@ function TicketList({ categoryFilter: initialCategoryFilter = "All" }) {
       {/* Floating Add Ticket Button */}
       <button
         onClick={() => setShowTicketForm(true)}
-        className="btn btn-icon login-btn-anim"
+        className="btn btn-icon login-btn-anim pt-fab-mobile"
         style={{
           position: "fixed",
           bottom: "2rem",
           right: "2rem",
           background: "var(--success)",
           border: "1px solid var(--border)",
-          width: "56px",
-          height: "56px",
+          width: "52px",
+          height: "52px",
           boxShadow: "var(--shadow-lg)",
           zIndex: 90,
           display: "flex",
@@ -963,7 +1141,7 @@ function TicketList({ categoryFilter: initialCategoryFilter = "All" }) {
         }}
         title="Add Ticket"
       >
-        <FiPlus size={28} style={{ color: "white" }} />
+        <FiPlus size={24} style={{ color: "white" }} />
       </button>
 
       {/* Ticket Details Modal */}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../supabaseClient";
 import TicketList from "../components/TicketList";
@@ -17,7 +17,6 @@ import {
   FiBox,
   FiCalendar,
   FiChevronLeft,
-  FiChevronRight,
   FiSettings,
   FiMenu,
   FiX,
@@ -25,7 +24,20 @@ import {
   FiTarget,
   FiClock,
   FiList,
+  FiGrid,
 } from "react-icons/fi";
+
+const TAB_INDEX = {
+  overview: 0,
+  tickets: 1,
+  repairBorrowed: 2,
+  inventory: 3,
+  calendar: 4,
+  ictEvents: 5,
+  leaves: 6,
+  roulette: 7,
+  settings: 8,
+};
 
 function AdminDashboard() {
   const navigate = useNavigate();
@@ -33,34 +45,90 @@ function AdminDashboard() {
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [isSidebarMinimized, setIsSidebarMinimized] = useState(false);
   const [mountedTabs, setMountedTabs] = useState(["overview"]);
+  const [slideDirection, setSlideDirection] = useState("forward");
+  const [openTicketCount, setOpenTicketCount] = useState(0);
+
+  const prevTabRef = useRef("overview");
+  const mainScrollRef = useRef(null);
+
+  const handleTabChange = (nextTab) => {
+    if (nextTab === activeTab) {
+      setShowMobileMenu(false);
+      return;
+    }
+    const prevIdx = TAB_INDEX[prevTabRef.current] ?? 0;
+    const nextIdx = TAB_INDEX[nextTab] ?? 0;
+    setSlideDirection(nextIdx < prevIdx ? "backward" : "forward");
+    prevTabRef.current = nextTab;
+    setActiveTab(nextTab);
+    setShowMobileMenu(false);
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTop = 0;
+    }
+  };
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
     navigate("/");
   };
 
-  // Close mobile menu when active tab changes
   useEffect(() => {
-    setShowMobileMenu(false);
     if (!mountedTabs.includes(activeTab)) {
       setMountedTabs((prev) => [...prev, activeTab]);
     }
   }, [activeTab, mountedTabs]);
 
+  // Fetch open ticket count badge for mobile BottomNav
+  useEffect(() => {
+    const fetchOpenCount = async () => {
+      const { count } = await supabase
+        .from("tickets")
+        .select("*", { count: "exact", head: true })
+        .eq("status", "Open");
+      setOpenTicketCount(count || 0);
+    };
+    fetchOpenCount();
+
+    const channel = supabase
+      .channel("nav_ticket_badge")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "tickets" },
+        () => fetchOpenCount(),
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
   const navItems = [
-    { id: "overview", label: "Dashboard", icon: <FiHome size={18} /> },
-    { id: "tickets", label: "Tickets", icon: <FiFileText size={18} /> },
+    { id: "overview", label: "Dashboard", shortLabel: "Home", icon: <FiHome size={18} /> },
+    { id: "tickets", label: "Tickets", shortLabel: "Tickets", icon: <FiFileText size={18} /> },
     {
       id: "repairBorrowed",
       label: "Repair/Borrowed",
+      shortLabel: "Repairs",
       icon: <FiTool size={18} />,
     },
-    { id: "inventory", label: "Inventory", icon: <FiBox size={18} /> },
-    { id: "calendar", label: "Calendar", icon: <FiCalendar size={18} /> },
-    { id: "ictEvents", label: "ICT Events", icon: <FiList size={18} /> },
-    { id: "leaves", label: "Leaves & Offsets", icon: <FiClock size={18} /> },
-    { id: "roulette", label: "Roulette", icon: <FiTarget size={18} /> },
+    { id: "inventory", label: "Inventory", shortLabel: "Inventory", icon: <FiBox size={18} /> },
+    { id: "calendar", label: "Calendar", shortLabel: "Calendar", icon: <FiCalendar size={18} /> },
+    { id: "ictEvents", label: "ICT Events", shortLabel: "Events", icon: <FiList size={18} /> },
+    { id: "leaves", label: "Leaves & Offsets", shortLabel: "Leaves", icon: <FiClock size={18} /> },
+    { id: "roulette", label: "Roulette", shortLabel: "Roulette", icon: <FiTarget size={18} /> },
   ];
+
+  const bottomTabIds = ["overview", "tickets", "repairBorrowed", "ictEvents"];
+  const primaryBottomTabs = bottomTabIds.map((id) => navItems.find((t) => t.id === id));
+  const secondaryTabs = navItems.filter((t) => !bottomTabIds.includes(t.id));
+  const isSecondaryActive =
+    secondaryTabs.some((t) => t.id === activeTab) || activeTab === "settings";
+
+  const activeTitle =
+    activeTab === "settings"
+      ? "Settings"
+      : navItems.find((t) => t.id === activeTab)?.label || "Dashboard";
 
   return (
     <>
@@ -69,13 +137,14 @@ function AdminDashboard() {
           __html: `
         .admin-layout {
           display: flex;
-          height: 100vh;
+          height: 100dvh;
+          min-height: 100dvh;
           width: 100vw;
           overflow: hidden;
           background-color: var(--bg-dark);
         }
         .admin-sidebar {
-          width: 260px;
+          width: 250px;
           background: white;
           border-right: 1px solid var(--border);
           display: flex;
@@ -83,6 +152,7 @@ function AdminDashboard() {
           z-index: 50;
           transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
           position: relative;
+          flex-shrink: 0;
         }
         .sidebar-toggle-btn {
           position: absolute;
@@ -109,10 +179,8 @@ function AdminDashboard() {
           background: var(--bg-elevated);
         }
         .admin-sidebar.minimized {
-          width: 80px;
+          width: 76px;
         }
-        
-        /* Smooth text hide/show */
         .sidebar-text {
           white-space: nowrap;
           overflow: hidden;
@@ -126,46 +194,179 @@ function AdminDashboard() {
         }
         .admin-main-content {
           flex: 1;
+          min-width: 0;
           display: flex;
           flex-direction: column;
           overflow: hidden;
           position: relative;
+          height: 100dvh;
         }
+        /* Palayan Transpo-style Compact Sticky Mobile Header */
         .admin-mobile-header {
           display: none;
-          background: white;
-          border-bottom: 1px solid var(--border);
-          padding: 1rem;
+          background: #f5f7fa;
+          border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+          height: calc(3.25rem + env(safe-area-inset-top, 0px));
+          padding-top: env(safe-area-inset-top, 0px);
+          padding-left: 0.875rem;
+          padding-right: 0.875rem;
           align-items: center;
           justify-content: space-between;
           z-index: 40;
-          box-shadow: var(--shadow-sm);
+          flex-shrink: 0;
         }
-        .admin-sidebar-overlay {
+        /* Palayan Transpo-style BottomNav */
+        .admin-bottom-nav {
+          display: none;
+          background: #f5f7fa;
+          border-top: 1px solid rgba(0, 0, 0, 0.07);
+          padding-bottom: env(safe-area-inset-bottom, 4px);
+          z-index: 40;
+          flex-shrink: 0;
+          user-select: none;
+          -webkit-tap-highlight-color: transparent;
+        }
+        .admin-bottom-nav-inner {
+          display: flex;
+          align-items: center;
+          justify-content: space-around;
+          height: 3.35rem;
+          padding: 0 0.25rem;
+        }
+        .bottom-nav-item {
+          position: relative;
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          padding: 0.2rem 0;
+          border: none;
+          background: transparent;
+          color: #64748b;
+          font-size: 10.5px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          outline: none;
+          -webkit-tap-highlight-color: transparent;
+        }
+        .bottom-nav-item:active {
+          transform: scale(0.9);
+        }
+        .bottom-nav-item.active {
+          color: var(--primary);
+        }
+        .bottom-nav-pill {
+          position: relative;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 2.75rem;
+          height: 1.85rem;
+          border-radius: 9999px;
+          transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .bottom-nav-item.active .bottom-nav-pill {
+          background: rgba(37, 99, 235, 0.14);
+          color: var(--primary);
+          transform: scale(1.05);
+        }
+        .bottom-nav-item.active .bottom-nav-label {
+          font-weight: 700;
+          color: var(--primary);
+        }
+        .bottom-nav-badge {
+          position: absolute;
+          top: -3px;
+          right: 2px;
+          min-width: 15px;
+          height: 15px;
+          padding: 0 4px;
+          border-radius: 9999px;
+          background: #f59e0b;
+          color: #fff;
+          font-size: 9px;
+          font-weight: 800;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+        }
+
+        /* Mobile Bottom Sheet for More Modules & Profile */
+        .mobile-sheet-overlay {
           display: none;
           position: fixed;
           inset: 0;
-          background: rgba(0, 0, 0, 0.5);
-          z-index: 45;
-          backdrop-filter: blur(2px);
-          opacity: 0;
-          transition: opacity 0.3s ease;
+          background: rgba(15, 23, 42, 0.45);
+          backdrop-filter: blur(3px);
+          z-index: 100;
+          animation: fadeIn 0.2s ease;
         }
-        .admin-sidebar-overlay.mobile-open {
+        .mobile-sheet-overlay.open {
           display: block;
-          opacity: 1;
         }
-        
+        .mobile-bottom-sheet {
+          position: fixed;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          background: rgba(255, 255, 255, 0.98);
+          backdrop-filter: blur(16px);
+          border-top: 1px solid var(--border);
+          border-radius: 1.5rem 1.5rem 0 0;
+          padding: 0.75rem 1.15rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+          z-index: 101;
+          box-shadow: 0 -12px 30px rgba(15, 23, 42, 0.15);
+          transform: translateY(100%);
+          transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+          max-height: 82dvh;
+          overflow-y: auto;
+        }
+        .mobile-bottom-sheet.open {
+          transform: translateY(0);
+        }
+        .mobile-sheet-grid {
+          display: grid;
+          grid-template-columns: repeat(2, 1fr);
+          gap: 0.5rem;
+          margin-top: 0.75rem;
+        }
+        .mobile-sheet-tile {
+          display: flex;
+          align-items: center;
+          gap: 0.65rem;
+          padding: 0.65rem 0.85rem;
+          border-radius: 0.85rem;
+          border: 1px solid var(--border);
+          background: #f8fafc;
+          color: var(--text-primary);
+          font-size: 0.8rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.15s ease;
+          text-align: left;
+        }
+        .mobile-sheet-tile.active {
+          background: #eff6ff;
+          border-color: #93c5fd;
+          color: var(--primary);
+          font-weight: 700;
+        }
+
         .main-scroll-area {
           flex: 1;
+          min-height: 0;
           overflow-y: auto;
+          overflow-x: hidden;
           display: flex;
           flex-direction: column;
         }
 
         .nav-button {
           width: 100%;
-          padding: 0.875rem 1.25rem;
+          padding: 0.75rem 1.15rem;
           border: none;
           background: transparent;
           color: var(--text-secondary);
@@ -173,155 +374,121 @@ function AdminDashboard() {
           cursor: pointer;
           display: flex;
           align-items: center;
-          gap: 0.875rem;
-          font-size: 0.9rem;
-          font-weight: 500;
-          transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+          gap: 0.75rem;
+          font-size: 0.85rem;
+          font-weight: 600;
+          transition: all 0.2s ease;
           border-left: 3px solid transparent;
           white-space: nowrap;
           overflow: hidden;
         }
         .nav-button svg {
           flex-shrink: 0;
-          transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
         }
         .nav-button:hover:not(.active) {
           background: var(--bg-elevated);
           color: var(--text-primary);
         }
         .nav-button.active {
-          background: var(--bg-elevated);
+          background: rgba(37, 99, 235, 0.08);
           color: var(--primary);
           border-left-color: var(--primary);
-          font-weight: 600;
+          font-weight: 700;
         }
         .admin-sidebar.minimized .nav-button {
-          padding-left: 1.7rem; /* Centers the icon perfectly with scale */
-        }
-        .admin-sidebar.minimized .nav-button svg {
-          transform: scale(1.3);
+          padding-left: 1.6rem;
         }
 
-        @media (max-width: 1024px) {
-          .admin-sidebar {
-            position: fixed;
-            top: 0;
-            left: 0;
-            bottom: 0;
-            transform: translateX(-100%);
+        /* Palayan Transpo Mobile Slide Animations */
+        @keyframes mobile-slide-forward {
+          0% {
+            opacity: 0.15;
+            transform: translate3d(16px, 0, 0);
           }
-          .admin-sidebar.mobile-open {
-            transform: translateX(0);
-          }
-          .admin-mobile-header {
-            display: flex;
-          }
-          .admin-layout {
-            flex-direction: column;
-          }
-          .dashboard-content {
-            padding: 1rem;
-            flex: 1;
-            display: flex;
-            flex-direction: column;
+          100% {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
           }
         }
-        
-        @media (max-width: 768px) {
-          .admin-sidebar {
-            width: 100% !important;
-            max-width: 100% !important;
-            top: auto;
-            bottom: 0;
-            height: auto;
-            max-height: 85vh;
-            border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-            transform: translateY(100%);
-            border-right: none;
-            box-shadow: 0 -4px 12px rgba(0,0,0,0.1);
-            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        @keyframes mobile-slide-backward {
+          0% {
+            opacity: 0.15;
+            transform: translate3d(-16px, 0, 0);
           }
-          .admin-sidebar.mobile-open {
-            transform: translateY(0);
-          }
-          .admin-sidebar.mobile-open .nav-button {
-            animation: mobileItemSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-          }
-          .admin-sidebar.mobile-open .nav-button:nth-child(1) { animation-delay: 0.04s; }
-          .admin-sidebar.mobile-open .nav-button:nth-child(2) { animation-delay: 0.08s; }
-          .admin-sidebar.mobile-open .nav-button:nth-child(3) { animation-delay: 0.12s; }
-          .admin-sidebar.mobile-open .nav-button:nth-child(4) { animation-delay: 0.16s; }
-          .admin-sidebar.mobile-open .nav-button:nth-child(5) { animation-delay: 0.20s; }
-          .admin-sidebar.mobile-open .nav-button:nth-child(6) { animation-delay: 0.24s; }
-          .admin-sidebar.mobile-open .nav-button:nth-child(7) { animation-delay: 0.28s; }
-          .admin-sidebar.mobile-open .nav-button:nth-child(8) { animation-delay: 0.32s; }
-          
-          .nav-button {
-            padding: 1rem 1.5rem;
-            font-size: 1rem;
-          }
-          .sidebar-toggle-btn {
-            display: none !important;
+          100% {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
           }
         }
-        
-        /* Burger Button Micro-Animations */
-        .burger-btn {
-          transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease !important;
-        }
-        .burger-btn:active, .burger-btn.burger-active {
-          transform: scale(0.82) rotate(-90deg) !important;
-          background-color: var(--bg-elevated) !important;
-        }
-        .burger-btn svg {
-          transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-        .burger-btn:hover svg {
-          transform: scale(1.15);
-        }
-
-        @keyframes mobileItemSlideIn {
-          from {
-            opacity: 0;
-            transform: translateY(18px);
+        @keyframes mobile-title-fade {
+          0% {
+            opacity: 0.2;
+            transform: translateY(-3px);
           }
-          to {
+          100% {
             opacity: 1;
             transform: translateY(0);
           }
         }
-        
-        @media (min-width: 1025px) {
+        .animate-mobile-title-fade {
+          animation: mobile-title-fade 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+
+        @media (max-width: 1024px) {
+          .admin-sidebar {
+            display: none !important;
+          }
+          .admin-mobile-header {
+            display: flex;
+          }
+          .admin-bottom-nav {
+            display: block;
+          }
+          .desktop-page-header {
+            display: none !important;
+          }
           .dashboard-content {
-            padding: 2rem;
+            padding: 0.45rem 0.55rem;
             flex: 1;
             display: flex;
             flex-direction: column;
+            min-height: 0;
+            height: 100%;
+          }
+          .mobile-tab-transition-forward {
+            animation: mobile-slide-forward 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          }
+          .mobile-tab-transition-backward {
+            animation: mobile-slide-backward 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          }
+        }
+
+        @media (min-width: 1025px) {
+          .dashboard-content {
+            padding: 1.5rem 2rem;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
           }
         }
       `,
         }}
       />
       <div className="admin-layout">
-        {/* Mobile Overlay */}
+        {/* Desktop Sidebar */}
         <div
-          className={`admin-sidebar-overlay ${showMobileMenu ? "mobile-open" : ""}`}
-          onClick={() => setShowMobileMenu(false)}
-        />
-
-        {/* Sidebar */}
-        <div
-          className={`admin-sidebar ${showMobileMenu ? "mobile-open" : ""} ${isSidebarMinimized ? "minimized" : ""}`}
+          className={`admin-sidebar ${isSidebarMinimized ? "minimized" : ""}`}
         >
           {/* Branding */}
           <div
             style={{
-              padding: "1.5rem 1.25rem",
+              height: "3.5rem",
+              padding: "0 1rem",
               borderBottom: "1px solid var(--border)",
               display: "flex",
               alignItems: "center",
-              gap: "0.75rem",
-              position: "relative",
+              gap: "0.65rem",
               overflow: "hidden",
               whiteSpace: "nowrap",
             }}
@@ -330,38 +497,50 @@ function AdminDashboard() {
               src="/logo.jpg"
               alt="Palayan City ICT Logo"
               style={{
-                width: "40px",
-                height: "40px",
-                borderRadius: "var(--radius-md)",
+                width: "34px",
+                height: "34px",
+                borderRadius: "0.6rem",
                 objectFit: "cover",
                 flexShrink: 0,
-                boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)",
+                boxShadow: "0 2px 4px rgba(0, 0, 0, 0.08)",
               }}
             />
-            <div
-              className="admin-branding-text sidebar-text"
-              style={{ flex: 1 }}
-            >
+            <div className="sidebar-text" style={{ flex: 1, minWidth: 0 }}>
               <h1
                 style={{
                   margin: 0,
-                  fontSize: "1.05rem",
-                  fontWeight: "700",
+                  fontSize: "0.85rem",
+                  fontWeight: "800",
                   color: "var(--text-primary)",
                   letterSpacing: "-0.01em",
+                  lineHeight: 1.2,
                 }}
               >
-                Palayan City ICT
+                PALAYAN CITY ICT
               </h1>
               <p
                 style={{
                   margin: 0,
-                  fontSize: "0.75rem",
-                  color: "var(--text-secondary)",
-                  fontWeight: "500",
+                  fontSize: "0.65rem",
+                  color: "#059669",
+                  fontWeight: "700",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.04em",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "4px",
                 }}
               >
-                Admin Dashboard
+                <span
+                  style={{
+                    width: "6px",
+                    height: "6px",
+                    borderRadius: "50%",
+                    background: "#10b981",
+                    display: "inline-block",
+                  }}
+                />
+                Service Desk Portal
               </p>
             </div>
           </div>
@@ -370,38 +549,54 @@ function AdminDashboard() {
           <div
             style={{
               flex: 1,
-              padding: "1.5rem 0",
+              padding: "0.85rem 0",
               overflowY: "auto",
               display: "flex",
               flexDirection: "column",
-              gap: "0.25rem",
+              gap: "0.15rem",
             }}
           >
             <div
               className="sidebar-text"
-              style={{ padding: "0 1.25rem", marginBottom: "0.5rem" }}
+              style={{ padding: "0 1.15rem", marginBottom: "0.35rem" }}
             >
               <span
                 style={{
-                  fontSize: "0.7rem",
-                  fontWeight: "700",
+                  fontSize: "0.65rem",
+                  fontWeight: "800",
                   color: "var(--text-muted)",
                   textTransform: "uppercase",
-                  letterSpacing: "0.05em",
+                  letterSpacing: "0.08em",
                 }}
               >
-                Main Menu
+                Navigation
               </span>
             </div>
             {navItems.map((item) => (
               <button
                 key={item.id}
                 className={`nav-button ${activeTab === item.id ? "active" : ""}`}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => handleTabChange(item.id)}
                 title={isSidebarMinimized ? item.label : undefined}
               >
                 {item.icon}
                 <span className="sidebar-text">{item.label}</span>
+                {item.id === "tickets" && openTicketCount > 0 && !isSidebarMinimized && (
+                  <span
+                    style={{
+                      marginLeft: "auto",
+                      background: "rgba(245, 158, 11, 0.15)",
+                      color: "#d97706",
+                      border: "1px solid rgba(245, 158, 11, 0.35)",
+                      fontSize: "0.65rem",
+                      fontWeight: 800,
+                      padding: "0.05rem 0.45rem",
+                      borderRadius: "9999px",
+                    }}
+                  >
+                    {openTicketCount}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -409,26 +604,21 @@ function AdminDashboard() {
           {/* User & Logout section */}
           <div
             style={{
-              padding: "1.5rem 0",
+              padding: "0.75rem 0",
               borderTop: "1px solid var(--border)",
               display: "flex",
               flexDirection: "column",
-              gap: "0.5rem",
+              gap: "0.2rem",
             }}
           >
-            {/* Settings Button */}
             <button
-              onClick={() => setActiveTab("settings")}
+              onClick={() => handleTabChange("settings")}
               className={`nav-button ${activeTab === "settings" ? "active" : ""}`}
               title={isSidebarMinimized ? "Settings" : undefined}
             >
               <FiSettings size={18} />
               <span className="sidebar-text">Settings</span>
             </button>
-
-
-
-            {/* Logout Button */}
             <button
               onClick={handleLogout}
               className="nav-button"
@@ -440,16 +630,16 @@ function AdminDashboard() {
           </div>
 
           {/* Floating Toggle Button */}
-          <button 
+          <button
             className="sidebar-toggle-btn"
             onClick={() => setIsSidebarMinimized(!isSidebarMinimized)}
             title={isSidebarMinimized ? "Expand Menu" : "Collapse Menu"}
           >
-            <FiChevronLeft 
-              size={20} 
+            <FiChevronLeft
+              size={18}
               style={{
                 transform: isSidebarMinimized ? "rotate(180deg)" : "rotate(0)",
-                transition: "transform 0.3s"
+                transition: "transform 0.3s",
               }}
             />
           </button>
@@ -457,64 +647,128 @@ function AdminDashboard() {
 
         {/* Main Content */}
         <div className="admin-main-content">
-          {/* Mobile Header */}
-          <div className="admin-mobile-header">
-            <div
-              style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}
-            >
-              <img
-                src="/logo.jpg"
-                alt="Logo"
+          {/* Palayan Transpo-style Compact Sticky Mobile Header */}
+          <header className="admin-mobile-header">
+            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", minWidth: 0 }}>
+              <button
+                type="button"
+                onClick={() => setShowMobileMenu(true)}
                 style={{
                   width: "32px",
                   height: "32px",
-                  borderRadius: "var(--radius-md)",
-                  objectFit: "cover",
-                }}
-              />
-              <div>
-                <h1
-                  style={{
-                    margin: 0,
-                    fontSize: "1rem",
-                    fontWeight: "700",
-                    color: "var(--text-primary)",
-                  }}
-                >
-                  ICT Dashboard
-                </h1>
-              </div>
-            </div>
-            <button
-              className={`btn btn-icon btn-ghost burger-btn ${showMobileMenu ? "burger-active" : ""}`}
-              onClick={() => setShowMobileMenu(!showMobileMenu)}
-              aria-label="Toggle navigation menu"
-            >
-              <FiMenu size={26} />
-            </button>
-          </div>
-
-          {/* Scrolling Content Area */}
-          <div className="main-scroll-area">
-            <div className="dashboard-content">
-              <div
-                style={{
-                  marginBottom: "1.5rem",
+                  borderRadius: "50%",
+                  border: "1px solid var(--border)",
+                  padding: 0,
+                  overflow: "hidden",
+                  background: "white",
+                  cursor: "pointer",
+                  flexShrink: 0,
                   display: "flex",
                   alignItems: "center",
-                  gap: "0.75rem",
+                  justifyContent: "center",
+                }}
+                title="Modules & Account"
+              >
+                <img
+                  src="/logo.jpg"
+                  alt="ICT"
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              </button>
+              <div
+                style={{
+                  width: "1px",
+                  height: "16px",
+                  background: "var(--border)",
+                  flexShrink: 0,
+                }}
+              />
+              <span
+                key={activeTitle}
+                className="animate-mobile-title-fade"
+                style={{
+                  fontSize: "0.875rem",
+                  fontWeight: 700,
+                  color: "var(--text-primary)",
+                  letterSpacing: "-0.01em",
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {activeTitle}
+              </span>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+              <button
+                type="button"
+                onClick={() => handleTabChange("settings")}
+                style={{
+                  width: "32px",
+                  height: "32px",
+                  borderRadius: "0.5rem",
+                  border: "none",
+                  background: activeTab === "settings" ? "rgba(37,99,235,0.12)" : "transparent",
+                  color: activeTab === "settings" ? "var(--primary)" : "var(--text-secondary)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                }}
+                title="Settings"
+              >
+                <FiSettings size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowMobileMenu(true)}
+                style={{
+                  width: "32px",
+                  height: "32px",
+                  borderRadius: "0.5rem",
+                  border: "none",
+                  background: "transparent",
+                  color: "var(--text-secondary)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                }}
+                aria-label="Open all modules"
+              >
+                <FiMenu size={18} />
+              </button>
+            </div>
+          </header>
+
+          {/* Scrolling Content Area */}
+          <div className="main-scroll-area" ref={mainScrollRef}>
+            <div className="dashboard-content">
+              {/* Desktop Section Header (hidden on mobile where sticky header shows title) */}
+              <div
+                className="desktop-page-header"
+                style={{
+                  marginBottom: "1.15rem",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.65rem",
+                  flexShrink: 0,
                 }}
               >
                 <div
                   style={{
-                    padding: "0.5rem",
+                    padding: "0.45rem",
                     background: "var(--bg-elevated)",
                     borderRadius: "var(--radius-md)",
                     color: "var(--primary)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
                   }}
                 >
                   {activeTab === "settings" ? (
-                    <FiSettings size={18} />
+                    <FiSettings size={17} />
                   ) : (
                     navItems.find((t) => t.id === activeTab)?.icon
                   )}
@@ -522,70 +776,318 @@ function AdminDashboard() {
                 <h2
                   style={{
                     margin: 0,
-                    fontSize: "1.5rem",
+                    fontSize: "1.35rem",
+                    fontWeight: 800,
                     color: "var(--text-primary)",
                   }}
                 >
-                  {activeTab === "settings"
-                    ? "Settings"
-                    : navItems.find((t) => t.id === activeTab)?.label}
+                  {activeTitle}
                 </h2>
               </div>
+
               <div
-                style={{ flex: 1, display: "flex", flexDirection: "column" }}
+                style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}
               >
                 {mountedTabs.includes("overview") && (
-                  <div style={{ display: activeTab === "overview" ? "block" : "none", height: "100%" }}>
-                    <Overview onNavigate={setActiveTab} />
+                  <div
+                    className={
+                      activeTab === "overview"
+                        ? slideDirection === "backward"
+                          ? "mobile-tab-transition-backward"
+                          : "mobile-tab-transition-forward"
+                        : ""
+                    }
+                    style={{ display: activeTab === "overview" ? "block" : "none", height: "100%" }}
+                  >
+                    <Overview onNavigate={handleTabChange} />
                   </div>
                 )}
                 {mountedTabs.includes("tickets") && (
-                  <div style={{ display: activeTab === "tickets" ? "block" : "none", height: "100%" }}>
+                  <div
+                    className={
+                      activeTab === "tickets"
+                        ? slideDirection === "backward"
+                          ? "mobile-tab-transition-backward"
+                          : "mobile-tab-transition-forward"
+                        : ""
+                    }
+                    style={{ display: activeTab === "tickets" ? "block" : "none", height: "100%" }}
+                  >
                     <TicketList />
                   </div>
                 )}
                 {mountedTabs.includes("settings") && (
-                  <div style={{ display: activeTab === "settings" ? "block" : "none", height: "100%" }}>
+                  <div
+                    className={
+                      activeTab === "settings"
+                        ? slideDirection === "backward"
+                          ? "mobile-tab-transition-backward"
+                          : "mobile-tab-transition-forward"
+                        : ""
+                    }
+                    style={{ display: activeTab === "settings" ? "block" : "none", height: "100%" }}
+                  >
                     <Settings />
                   </div>
                 )}
                 {mountedTabs.includes("repairBorrowed") && (
-                  <div style={{ display: activeTab === "repairBorrowed" ? "block" : "none", height: "100%" }}>
+                  <div
+                    className={
+                      activeTab === "repairBorrowed"
+                        ? slideDirection === "backward"
+                          ? "mobile-tab-transition-backward"
+                          : "mobile-tab-transition-forward"
+                        : ""
+                    }
+                    style={{ display: activeTab === "repairBorrowed" ? "block" : "none", height: "100%" }}
+                  >
                     <RepairBorrowed />
                   </div>
                 )}
                 {mountedTabs.includes("inventory") && (
-                  <div style={{ display: activeTab === "inventory" ? "block" : "none", height: "100%" }}>
+                  <div
+                    className={
+                      activeTab === "inventory"
+                        ? slideDirection === "backward"
+                          ? "mobile-tab-transition-backward"
+                          : "mobile-tab-transition-forward"
+                        : ""
+                    }
+                    style={{ display: activeTab === "inventory" ? "block" : "none", height: "100%" }}
+                  >
                     <Inventory />
                   </div>
                 )}
-                
-                {/* Calendar Tab */}
                 {mountedTabs.includes("calendar") && (
-                  <div style={{ display: activeTab === "calendar" ? "block" : "none", height: "100%" }}>
+                  <div
+                    className={
+                      activeTab === "calendar"
+                        ? slideDirection === "backward"
+                          ? "mobile-tab-transition-backward"
+                          : "mobile-tab-transition-forward"
+                        : ""
+                    }
+                    style={{ display: activeTab === "calendar" ? "block" : "none", height: "100%" }}
+                  >
                     <CalendarView />
                   </div>
                 )}
-
                 {mountedTabs.includes("ictEvents") && (
-                  <div style={{ display: activeTab === "ictEvents" ? "block" : "none", height: "100%" }}>
+                  <div
+                    className={
+                      activeTab === "ictEvents"
+                        ? slideDirection === "backward"
+                          ? "mobile-tab-transition-backward"
+                          : "mobile-tab-transition-forward"
+                        : ""
+                    }
+                    style={{ display: activeTab === "ictEvents" ? "block" : "none", height: "100%" }}
+                  >
                     <IctEvents />
                   </div>
                 )}
-                
-                {/* Leaves & Offsets Tab */}
-                <div style={{ display: activeTab === "leaves" ? "block" : "none", height: "100%" }}>
-                  {mountedTabs.includes("leaves") && <LeaveManagement />}
-                </div>
-
-                {/* Roulette Tab */}
+                {mountedTabs.includes("leaves") && (
+                  <div
+                    className={
+                      activeTab === "leaves"
+                        ? slideDirection === "backward"
+                          ? "mobile-tab-transition-backward"
+                          : "mobile-tab-transition-forward"
+                        : ""
+                    }
+                    style={{ display: activeTab === "leaves" ? "block" : "none", height: "100%" }}
+                  >
+                    <LeaveManagement />
+                  </div>
+                )}
                 {mountedTabs.includes("roulette") && (
-                  <div style={{ display: activeTab === "roulette" ? "block" : "none", height: "100%" }}>
+                  <div
+                    className={
+                      activeTab === "roulette"
+                        ? slideDirection === "backward"
+                          ? "mobile-tab-transition-backward"
+                          : "mobile-tab-transition-forward"
+                        : ""
+                    }
+                    style={{ display: activeTab === "roulette" ? "block" : "none", height: "100%" }}
+                  >
                     <Roulette />
                   </div>
                 )}
               </div>
             </div>
+          </div>
+
+          {/* Palayan Transpo-style Mobile Bottom Navigation Bar */}
+          <nav className="admin-bottom-nav" aria-label="Mobile navigation">
+            <div className="admin-bottom-nav-inner">
+              {primaryBottomTabs.map((tab) => {
+                const isActive = activeTab === tab.id;
+                const hasBadge = tab.id === "tickets" && openTicketCount > 0;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => handleTabChange(tab.id)}
+                    className={`bottom-nav-item ${isActive ? "active" : ""}`}
+                  >
+                    <div className="bottom-nav-pill">
+                      {tab.icon}
+                      {hasBadge && (
+                        <span className="bottom-nav-badge">
+                          {openTicketCount > 9 ? "9+" : openTicketCount}
+                        </span>
+                      )}
+                    </div>
+                    <span className="bottom-nav-label">{tab.shortLabel}</span>
+                  </button>
+                );
+              })}
+
+              {/* 5th Tab: More Modules / Account Sheet Trigger */}
+              <button
+                type="button"
+                onClick={() => setShowMobileMenu(true)}
+                className={`bottom-nav-item ${isSecondaryActive ? "active" : ""}`}
+              >
+                <div className="bottom-nav-pill">
+                  <FiGrid size={18} />
+                </div>
+                <span className="bottom-nav-label">More</span>
+              </button>
+            </div>
+          </nav>
+        </div>
+
+        {/* Mobile Bottom Sheet for More Modules & Account Actions */}
+        <div
+          className={`mobile-sheet-overlay ${showMobileMenu ? "open" : ""}`}
+          onClick={() => setShowMobileMenu(false)}
+        />
+        <div className={`mobile-bottom-sheet ${showMobileMenu ? "open" : ""}`}>
+          {/* Top drag handle pill */}
+          <div
+            style={{
+              width: "36px",
+              height: "4px",
+              borderRadius: "9999px",
+              background: "#cbd5e1",
+              margin: "0 auto 0.85rem",
+            }}
+          />
+
+          {/* Account Header */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              paddingBottom: "0.75rem",
+              borderBottom: "1px solid var(--border)",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+              <img
+                src="/logo.jpg"
+                alt="Palayan City ICT"
+                style={{
+                  width: "38px",
+                  height: "38px",
+                  borderRadius: "0.75rem",
+                  objectFit: "cover",
+                  border: "1px solid var(--border)",
+                }}
+              />
+              <div>
+                <div style={{ fontSize: "0.88rem", fontWeight: 800, color: "#0f172a" }}>
+                  Palayan City ICT
+                </div>
+                <div style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 500 }}>
+                  Service Desk &amp; Operations Portal
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowMobileMenu(false)}
+              style={{
+                width: "30px",
+                height: "30px",
+                borderRadius: "50%",
+                border: "none",
+                background: "#f1f5f9",
+                color: "#64748b",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+              }}
+            >
+              <FiX size={16} />
+            </button>
+          </div>
+
+          {/* All Modules Grid */}
+          <div style={{ marginTop: "0.65rem" }}>
+            <div
+              style={{
+                fontSize: "0.65rem",
+                fontWeight: 800,
+                textTransform: "uppercase",
+                letterSpacing: "0.06em",
+                color: "#64748b",
+              }}
+            >
+              All Modules
+            </div>
+            <div className="mobile-sheet-grid">
+              {navItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`mobile-sheet-tile ${activeTab === item.id ? "active" : ""}`}
+                  onClick={() => handleTabChange(item.id)}
+                >
+                  {item.icon}
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {item.label}
+                  </span>
+                </button>
+              ))}
+              <button
+                type="button"
+                className={`mobile-sheet-tile ${activeTab === "settings" ? "active" : ""}`}
+                onClick={() => handleTabChange("settings")}
+              >
+                <FiSettings size={18} />
+                <span>Settings</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Sign Out Button */}
+          <div style={{ marginTop: "0.85rem", paddingTop: "0.75rem", borderTop: "1px solid var(--border)" }}>
+            <button
+              type="button"
+              onClick={handleLogout}
+              style={{
+                width: "100%",
+                height: "40px",
+                borderRadius: "0.75rem",
+                border: "1px solid #fecaca",
+                background: "#fef2f2",
+                color: "#dc2626",
+                fontSize: "0.8rem",
+                fontWeight: 700,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "0.45rem",
+                cursor: "pointer",
+              }}
+            >
+              <FiLogOut size={15} /> Sign Out
+            </button>
           </div>
         </div>
       </div>

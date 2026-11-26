@@ -15,6 +15,7 @@ import {
   FiExternalLink,
   FiArrowLeft,
   FiChevronDown,
+  FiChevronUp,
   FiLock,
   FiPlus,
   FiShield,
@@ -46,6 +47,41 @@ function Preview({ session }) {
   const [showOfficeDropdown, setShowOfficeDropdown] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
+  const previewListRef = useRef(null);
+  const topCollapsibleRef = useRef(null);
+  const compressedBarRef = useRef(null);
+  const isScrolledRef = useRef(false);
+  const scrollLockRef = useRef(0);
+  const rafRef = useRef(null);
+
+  const handlePreviewScroll = (e) => {
+    const scrollTop = e.currentTarget.scrollTop;
+    const now = Date.now();
+    if (now < scrollLockRef.current) return;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      if (!isScrolledRef.current && scrollTop > 55) {
+        isScrolledRef.current = true;
+        scrollLockRef.current = Date.now() + 240;
+        topCollapsibleRef.current?.classList.add("collapsed");
+        compressedBarRef.current?.classList.add("visible");
+      } else if (isScrolledRef.current && scrollTop <= 8) {
+        isScrolledRef.current = false;
+        scrollLockRef.current = Date.now() + 240;
+        topCollapsibleRef.current?.classList.remove("collapsed");
+        compressedBarRef.current?.classList.remove("visible");
+      }
+    });
+  };
+
+  const scrollToTop = () => {
+    if (previewListRef.current) {
+      previewListRef.current.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    isScrolledRef.current = false;
+    topCollapsibleRef.current?.classList.remove("collapsed");
+    compressedBarRef.current?.classList.remove("visible");
+  };
 
   // Animation tracking states
   const [newTicketIds, setNewTicketIds] = useState(new Set());
@@ -496,68 +532,131 @@ function Preview({ session }) {
             </div>
           )}
 
-          {/* Statistics Cards - Fixed */}
-          <div
-            className="preview-stats-grid"
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: "1rem",
-              marginBottom: "1.5rem",
-              flexShrink: 0,
-            }}
-          >
+          {/* Statistics Cards - Collapsible on Scroll (palayan_transpo style) */}
+          <div ref={topCollapsibleRef} className="pt-collapsible-top">
             <div
-              className={`stat-card ${animatingStats.total ? "stat-glow-blue" : ""}`}
+              className="preview-stats-grid"
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                gap: "0.75rem",
+                marginBottom: "0.85rem",
+                flexShrink: 0,
+              }}
             >
-              <div className="stat-card-header">
-                <div className="stat-label">Total Tickets</div>
-                <div className="stat-icon" style={{ background: "#eff6ff" }}>
-                  <FiFileText style={{ color: "#2563eb" }} />
+              <div
+                onClick={() => setStatusFilter("All")}
+                style={{ cursor: "pointer" }}
+                className={`stat-card ${animatingStats.total ? "stat-glow-blue" : ""}`}
+              >
+                <div className="stat-card-header">
+                  <div className="stat-label">Total Tickets</div>
+                  <div className="stat-icon" style={{ background: "#eff6ff" }}>
+                    <FiFileText style={{ color: "#2563eb" }} />
+                  </div>
+                </div>
+                <div className="stat-value" style={{ color: "#2563eb" }}>
+                  {stats.total}
                 </div>
               </div>
-              <div className="stat-value" style={{ color: "#2563eb" }}>
-                {stats.total}
+              <div
+                onClick={() => setStatusFilter("Open")}
+                style={{ cursor: "pointer" }}
+                className={`stat-card ${animatingStats.open ? "stat-glow-navy" : ""}`}
+              >
+                <div className="stat-card-header">
+                  <div className="stat-label">Open</div>
+                  <div className="stat-icon" style={{ background: "#dbeafe" }}>
+                    <FiAlertCircle style={{ color: "#1e40af" }} />
+                  </div>
+                </div>
+                <div className="stat-value" style={{ color: "#1e40af" }}>
+                  {stats.open}
+                </div>
+              </div>
+              <div
+                onClick={() => setStatusFilter("In Progress")}
+                style={{ cursor: "pointer" }}
+                className={`stat-card ${animatingStats.inProgress ? "stat-glow-orange" : ""}`}
+              >
+                <div className="stat-card-header">
+                  <div className="stat-label">In Progress</div>
+                  <div className="stat-icon" style={{ background: "#fed7aa" }}>
+                    <FiClock style={{ color: "#92400e" }} />
+                  </div>
+                </div>
+                <div className="stat-value" style={{ color: "#92400e" }}>
+                  {stats.inProgress}
+                </div>
+              </div>
+              <div
+                onClick={() => setStatusFilter("Resolved")}
+                style={{ cursor: "pointer" }}
+                className={`stat-card ${animatingStats.resolved ? "stat-glow-green" : ""}`}
+              >
+                <div className="stat-card-header">
+                  <div className="stat-label">Resolved</div>
+                  <div className="stat-icon" style={{ background: "#d1fae5" }}>
+                    <FiCheckCircle style={{ color: "#065f46" }} />
+                  </div>
+                </div>
+                <div className="stat-value" style={{ color: "#065f46" }}>
+                  {stats.resolved}
+                </div>
               </div>
             </div>
+          </div>
+
+          {/* Compressed Sticky Bar when Scrolled */}
+          <div ref={compressedBarRef} className="pt-compressed-bar">
             <div
-              className={`stat-card ${animatingStats.open ? "stat-glow-navy" : ""}`}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "0.5rem",
+                paddingBottom: "0.35rem",
+                borderBottom: "1px solid var(--border)",
+              }}
             >
-              <div className="stat-card-header">
-                <div className="stat-label">Open</div>
-                <div className="stat-icon" style={{ background: "#dbeafe" }}>
-                  <FiAlertCircle style={{ color: "#1e40af" }} />
-                </div>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                <span style={{ fontSize: "0.78rem", fontWeight: 800, color: "#0f172a" }}>
+                  Live Tickets
+                </span>
+                <span
+                  style={{
+                    fontSize: "0.68rem",
+                    fontWeight: 800,
+                    padding: "0.08rem 0.45rem",
+                    borderRadius: "9999px",
+                    background: "#eff6ff",
+                    color: "#2563eb",
+                    border: "1px solid #bfdbfe",
+                  }}
+                >
+                  {filteredTickets.length}
+                </span>
               </div>
-              <div className="stat-value" style={{ color: "#1e40af" }}>
-                {stats.open}
-              </div>
-            </div>
-            <div
-              className={`stat-card ${animatingStats.inProgress ? "stat-glow-orange" : ""}`}
-            >
-              <div className="stat-card-header">
-                <div className="stat-label">In Progress</div>
-                <div className="stat-icon" style={{ background: "#fed7aa" }}>
-                  <FiClock style={{ color: "#92400e" }} />
-                </div>
-              </div>
-              <div className="stat-value" style={{ color: "#92400e" }}>
-                {stats.inProgress}
-              </div>
-            </div>
-            <div
-              className={`stat-card ${animatingStats.resolved ? "stat-glow-green" : ""}`}
-            >
-              <div className="stat-card-header">
-                <div className="stat-label">Resolved</div>
-                <div className="stat-icon" style={{ background: "#d1fae5" }}>
-                  <FiCheckCircle style={{ color: "#065f46" }} />
-                </div>
-              </div>
-              <div className="stat-value" style={{ color: "#065f46" }}>
-                {stats.resolved}
-              </div>
+              <button
+                type="button"
+                onClick={scrollToTop}
+                style={{
+                  height: "28px",
+                  padding: "0 0.55rem",
+                  borderRadius: "0.5rem",
+                  border: "1px solid var(--border)",
+                  background: "white",
+                  color: "#475569",
+                  fontSize: "0.72rem",
+                  fontWeight: 700,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "0.25rem",
+                  cursor: "pointer",
+                }}
+              >
+                <FiChevronUp size={13} /> Top
+              </button>
             </div>
           </div>
 
@@ -1151,15 +1250,41 @@ function Preview({ session }) {
             </div>
           )}
 
+          {/* Segmented Status Filter Bar (palayan_transpo style) */}
+          <div style={{ marginBottom: "0.55rem", flexShrink: 0, display: "flex", alignItems: "center" }}>
+            <div className="pt-segmented-bar">
+              {[
+                { key: "All", label: "All", count: stats.total },
+                { key: "Open", label: "Open", count: stats.open },
+                { key: "In Progress", label: "In Progress", count: stats.inProgress },
+                { key: "Resolved", label: "Resolved", count: stats.resolved },
+                { key: "Closed", label: "Closed", count: stats.closed },
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.key)}
+                  className={`pt-segmented-tab ${statusFilter === tab.key ? "active" : ""}`}
+                >
+                  <span>{tab.label}</span>
+                  <span className="pt-segmented-count">{tab.count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Scrollable Tickets Table Container */}
           <div
+            ref={previewListRef}
+            onScroll={handlePreviewScroll}
             style={{
               flex: 1,
               overflow: "auto",
               minHeight: 0,
-              maxHeight: "calc(100vh - 350px)",
+              maxHeight: "calc(100dvh - 240px)",
               backgroundColor: "white",
-              borderRadius: "1rem",
+              borderRadius: "0.85rem",
+              border: "1px solid var(--border)",
             }}
           >
             {filteredTickets.length === 0 ? (
@@ -1274,7 +1399,7 @@ function Preview({ session }) {
                   </table>
                 </div>
 
-                {/* Mobile Card View */}
+                {/* Mobile Card View (Compact palayan_transpo style) */}
                 <div className="preview-mobile-cards">
                   {filteredTickets.map((ticket) => (
                     <div
@@ -1283,16 +1408,34 @@ function Preview({ session }) {
                       onClick={() => handleTicketClick(ticket)}
                     >
                       <div className="preview-card-top">
-                        <span className="preview-card-name">
-                          {ticket.full_name}
-                        </span>
+                        <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", minWidth: 0 }}>
+                          <span className="preview-card-id">
+                            {ticket.ticket_id}
+                          </span>
+                          <span style={{ fontSize: "0.68rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                            {formatDate(ticket.created_at)}
+                          </span>
+                        </div>
                         <span className="preview-card-status">
                           {getStatusBadge(ticket.status)}
                         </span>
                       </div>
-                      <div className="preview-card-bottom">
-                        <span className="preview-card-id">
-                          {ticket.ticket_id}
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          fontSize: "0.86rem",
+                          color: "var(--text-primary)",
+                          marginBottom: "0.3rem",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        {ticket.subject || "No Subject"}
+                      </div>
+                      <div className="preview-card-bottom" style={{ marginBottom: 0 }}>
+                        <span style={{ fontWeight: 600, color: "#334155" }}>
+                          {ticket.full_name}
                         </span>
                         <span className="preview-card-divider">•</span>
                         <span className="preview-card-office">
@@ -1302,21 +1445,9 @@ function Preview({ session }) {
                         <span className="preview-card-category">
                           {ticket.categories?.name || "N/A"}
                         </span>
-                        {ticket.error_type && (
-                          <>
-                            <span className="preview-card-divider">•</span>
-                            <span className="preview-card-category">
-                              {ticket.error_type}
-                            </span>
-                          </>
-                        )}
-                        <span className="preview-card-divider">•</span>
-                        <span className="preview-card-priority">
+                        <span style={{ marginLeft: "auto" }}>
                           {getPriorityBadge(ticket.priority)}
                         </span>
-                      </div>
-                      <div className="preview-card-date">
-                        {formatDate(ticket.created_at)}
                       </div>
                     </div>
                   ))}

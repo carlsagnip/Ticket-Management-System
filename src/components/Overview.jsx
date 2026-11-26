@@ -77,7 +77,11 @@ function Overview({ onNavigate }) {
             .from("repair_borrowed")
             .select("*")
             .order("created_at", { ascending: false }),
-          supabase.from("inventory").select("*").order("created_at", { ascending: false }),
+          supabase
+            .from("inventory_items")
+            .select("*")
+            .in("status", ["Available", "Borrowed"])
+            .order("created_at", { ascending: false }),
           supabase
             .from("ict_events")
             .select("*")

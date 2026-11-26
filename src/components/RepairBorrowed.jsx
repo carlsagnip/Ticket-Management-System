@@ -1841,524 +1841,628 @@ function RepairBorrowed() {
         </div>
       )}
 
-      {/* '”€'”€ Add Record Modal '”€'”€ */}
+      {/* ── Shared Modal Styles for Repair/Borrowed ── */}
+      {(showModal || viewRecord) && (
+        <style>{`
+          .rbm-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(4px);
+            padding: 0.75rem 1.25rem;
+            animation: fadeIn 0.22s ease-out;
+          }
+          .rbm-dialog {
+            max-width: 1040px;
+            width: 100%;
+            background: #ffffff;
+            border-radius: 1.35rem;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+            display: flex;
+            flex-direction: column;
+            max-height: 96vh;
+            overflow: hidden;
+            animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+          }
+          .rbm-header {
+            padding: 0.85rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            border-bottom: 1px solid #f1f5f9;
+            background: #ffffff;
+            flex-shrink: 0;
+          }
+          .rbm-brand-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 6px 14px -3px rgba(37, 99, 235, 0.35);
+          }
+          .rbm-title-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.15rem 0.65rem;
+            border-radius: 9999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+          }
+          .rbm-close-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+          }
+          .rbm-close-btn:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+          }
+          .rbm-body {
+            padding: 0.75rem 1.5rem;
+            overflow-y: auto;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+            background: #ffffff;
+          }
+          .rbm-section-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            padding: 0.75rem 1.15rem;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+          }
+          .rbm-section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+          }
+          .rbm-section-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+          }
+          .rbm-section-icon {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+          }
+          .rbm-section-title {
+            font-size: 0.75rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: #0f172a;
+            margin: 0;
+          }
+          .rbm-badge-muted {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.16rem 0.65rem;
+            border-radius: 9999px;
+            background: #f1f5f9;
+            color: #475569;
+            font-size: 0.68rem;
+            font-weight: 600;
+          }
+          .rbm-field-label {
+            display: block;
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #475569;
+            margin-bottom: 0.25rem;
+          }
+          .rbm-input {
+            width: 100%;
+            height: 36px;
+            padding: 0 0.8rem;
+            border-radius: 0.65rem;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 0.84rem;
+            font-weight: 600;
+            transition: all 0.15s ease;
+          }
+          .rbm-input::placeholder {
+            color: #94a3b8;
+            font-weight: 400;
+          }
+          .rbm-input:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+          }
+          .rbm-input:disabled {
+            background: #f8fafc;
+            color: #64748b;
+            cursor: not-allowed;
+          }
+          .rbm-dialog .form-group {
+            margin-bottom: 0;
+          }
+          .rbm-dialog .form-label {
+            font-size: 0.68rem !important;
+            font-weight: 700 !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.04em !important;
+            color: #475569 !important;
+            margin-bottom: 0.25rem !important;
+          }
+          .rbm-dialog .form-label svg {
+            display: none;
+          }
+          .rbm-dialog .form-select {
+            height: 36px !important;
+            min-height: 36px !important;
+            border-radius: 0.65rem !important;
+            border: 1px solid #e2e8f0 !important;
+            background: #ffffff !important;
+            font-size: 0.84rem !important;
+            font-weight: 600 !important;
+            color: #0f172a !important;
+          }
+          .rbm-choice-pill {
+            height: 36px;
+            border-radius: 0.65rem;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #475569;
+            font-size: 0.81rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.35rem;
+            transition: all 0.15s ease;
+            padding: 0 0.65rem;
+            text-transform: capitalize;
+          }
+          .rbm-choice-pill:hover {
+            background: #f1f5f9;
+            border-color: #cbd5e1;
+          }
+          .rbm-choice-pill.active-blue {
+            background: #eff6ff;
+            border-color: #93c5fd;
+            color: #1d4ed8;
+            font-weight: 700;
+          }
+          .rbm-choice-pill.active-purple {
+            background: #f5f3ff;
+            border-color: #c4b5fd;
+            color: #6d28d9;
+            font-weight: 700;
+          }
+          .rbm-unit-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            height: 32px;
+            padding: 0 0.65rem;
+            border-radius: 9999px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #475569;
+            font-size: 0.76rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+          }
+          .rbm-unit-chip svg {
+            width: 14px;
+            height: 14px;
+          }
+          .rbm-unit-chip:hover:not(:disabled) {
+            background: #f1f5f9;
+            border-color: #cbd5e1;
+            color: #0f172a;
+          }
+          .rbm-unit-chip.active {
+            background: #eff6ff;
+            border-color: #60a5fa;
+            color: #1d4ed8;
+            font-weight: 700;
+          }
+          .rbm-unit-chip:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+          }
+          .rbm-footer {
+            padding: 0.7rem 1.5rem;
+            border-top: 1px solid #e2e8f0;
+            background: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+          }
+          .rbm-cancel-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            background: transparent;
+            border: none;
+            color: #475569;
+            font-size: 0.84rem;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 0.45rem 0.7rem;
+            border-radius: 0.5rem;
+            transition: all 0.15s ease;
+          }
+          .rbm-cancel-btn:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+          }
+          .rbm-primary-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 9999px;
+            padding: 0.55rem 1.35rem;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+            transition: all 0.18s ease;
+          }
+          .rbm-primary-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+          }
+          .rbm-primary-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+          }
+          .rbm-grid-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 0.8rem;
+          }
+          .rbm-grid-location {
+            display: grid;
+            grid-template-columns: 0.9fr 0.9fr 1.4fr 1fr;
+            gap: 0.75rem;
+          }
+          .rbm-grid-edit-location {
+            display: grid;
+            grid-template-columns: 1fr 1.5fr 1fr;
+            gap: 0.8rem;
+          }
+          .rbm-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1.4fr;
+            gap: 0.8rem;
+          }
+          @media (max-width: 820px) {
+            .rbm-overlay {
+              padding: 0;
+              align-items: stretch;
+            }
+            .rbm-dialog {
+              max-width: 100%;
+              height: 100dvh;
+              max-height: 100dvh;
+              border-radius: 0;
+              border: none;
+            }
+            .rbm-header {
+              padding: 0.65rem 0.9rem;
+            }
+            .rbm-body {
+              padding: 0.6rem 0.85rem;
+              gap: 0.5rem;
+            }
+            .rbm-section-card {
+              padding: 0.6rem 0.75rem;
+              gap: 0.45rem;
+              border-radius: 0.85rem;
+            }
+            .rbm-footer {
+              padding: 0.55rem 0.9rem;
+            }
+            .rbm-grid-location {
+              grid-template-columns: 1fr 1fr;
+              gap: 0.5rem;
+            }
+            .rbm-grid-edit-location,
+            .rbm-grid-3,
+            .rbm-grid-2 {
+              grid-template-columns: 1fr 1fr;
+              gap: 0.5rem;
+            }
+          }
+          @media (max-width: 520px) {
+            .rbm-grid-3,
+            .rbm-grid-2 {
+              grid-template-columns: 1fr;
+            }
+          }
+        `}</style>
+      )}
+
+      {/* ── Add Record Modal ── */}
       {showModal && (
-        <div className="modal-overlay" onClick={closeModal}>
-          <div
-            className="modal"
-            style={{
-              maxWidth: "680px",
-              maxHeight: formData.category ? "92vh" : "480px",
-              transition: "max-height 0.45s cubic-bezier(0.4, 0, 0.2, 1)",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div className="rbm-overlay" onClick={closeModal}>
+          <div className="rbm-dialog" onClick={(e) => e.stopPropagation()}>
             {/* Header */}
-            <div className="modal-header">
-              <h3
-                className="modal-title"
-                style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
-              >
-                <FiTool style={{ color: "var(--primary)" }} />
-                Add Repair / Borrowed Record
-              </h3>
-              <button
-                className="btn btn-icon btn-ghost"
-                onClick={closeModal}
-                style={{ width: "36px", height: "36px" }}
-              >
+            <div className="rbm-header">
+              <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
+                <div className="rbm-brand-icon">
+                  <FiTool size={19} />
+                </div>
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+                    <h2 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 800, color: "#0f172a", letterSpacing: "-0.01em" }}>
+                      New Repair / Borrowed Record
+                    </h2>
+                    <span
+                      className="rbm-title-badge"
+                      style={{
+                        background: formData.category === "Repair" ? "#f5f3ff" : "#eff6ff",
+                        color: formData.category === "Repair" ? "#7c3aed" : "#2563eb",
+                        border: `1px solid ${formData.category === "Repair" ? "#ddd6fe" : "#bfdbfe"}`,
+                      }}
+                    >
+                      {formData.category ? formData.category.toUpperCase() : "NEW LOG"}
+                    </span>
+                  </div>
+                  <p style={{ margin: "0.12rem 0 0", fontSize: "0.75rem", color: "#64748b", fontWeight: 500 }}>
+                    Palayan City ICT Service Desk &bull; Equipment Repair &amp; Borrowing Registry
+                  </p>
+                </div>
+              </div>
+
+              <button type="button" className="rbm-close-btn" onClick={closeModal} aria-label="Close modal">
                 <FiX size={20} />
               </button>
             </div>
 
             {/* Body */}
-            <div className="modal-body">
+            <div className="rbm-body hide-scrollbar">
               {error && (
-                <div
-                  className="alert alert-error"
-                  style={{ marginBottom: "1rem" }}
-                >
+                <div className="alert alert-error" style={{ margin: 0, padding: "0.5rem 0.85rem" }}>
                   <FiAlertCircle />
                   {error}
                 </div>
               )}
 
-              <form id="rb-form" onSubmit={handleSubmit}>
-                {/* Entity Type Selection */}
-                <div className="form-group">
-                  <label
-                    className="form-label"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <FiMapPin size={15} />
-                    Entity Type
-                    <span style={{ color: "var(--danger)" }}>*</span>
-                  </label>
-                  <div style={{ display: "flex", gap: "0.75rem" }}>
-                    {["office", "barangay"].map((type) => (
-                      <button
-                        key={type}
-                        type="button"
-                        onClick={() => {
-                          setFormData((p) => ({ ...p, entityType: type }));
-                        }}
-                        style={{
-                          flex: 1,
-                          padding: "0.6rem 1rem",
-                          border: `2px solid ${
-                            formData.entityType === type
-                              ? "var(--primary)"
-                              : "var(--border)"
-                          }`,
-                          borderRadius: "var(--radius-md)",
-                          background:
-                            formData.entityType === type
-                              ? "#eff6ff"
-                              : "var(--bg-card)",
-                          color:
-                            formData.entityType === type
-                              ? "var(--primary)"
-                              : "var(--text-secondary)",
-                          fontWeight: "700",
-                          fontSize: "0.875rem",
-                          cursor: "pointer",
-                          transition: "all 0.15s ease",
-                          textTransform: "capitalize",
-                        }}
-                      >
-                        {type}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Office / Barangay Selection */}
-                {formData.entityType === "office" ? (
-                  <SearchableSelect
-                    label="Office"
-                    name="officeId"
-                    icon={FiMapPin}
-                    options={offices}
-                    value={formData.officeId}
-                    onChange={handleChange}
-                    placeholder="Select an office"
-                    error={formErrors.officeId}
-                    required
-                    modal
-                  />
-                ) : (
-                  <SearchableSelect
-                    label="Barangay"
-                    name="barangay"
-                    icon={FiMapPin}
-                    options={BARANGAYS.map((b) => ({ id: b, name: b }))}
-                    value={formData.barangay}
-                    onChange={handleChange}
-                    placeholder="Select a barangay"
-                    error={formErrors.barangay}
-                    required
-                    modal
-                  />
-                )}
-
-                {/* Category */}
-                <div className="form-group">
-                  <label
-                    className="form-label"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <FiTag size={15} />
-                    Category
-                    <span style={{ color: "var(--danger)" }}>*</span>
-                  </label>
-                  <div style={{ display: "flex", gap: "0.75rem" }}>
-                    {["Borrowed", "Repair"].map((cat) => (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => {
-                          setFormData((p) => ({ ...p, category: cat }));
-                          if (formErrors.category)
-                            setFormErrors((p) => ({ ...p, category: "" }));
-                        }}
-                        style={{
-                          flex: 1,
-                          padding: "0.6rem 1rem",
-                          border: `2px solid ${
-                            formData.category === cat
-                              ? cat === "Borrowed"
-                                ? "#2563eb"
-                                : "#7c3aed"
-                              : "var(--border)"
-                          }`,
-                          borderRadius: "var(--radius-md)",
-                          background:
-                            formData.category === cat
-                              ? cat === "Borrowed"
-                                ? "#eff6ff"
-                                : "#f5f3ff"
-                              : "var(--bg-card)",
-                          color:
-                            formData.category === cat
-                              ? cat === "Borrowed"
-                                ? "#2563eb"
-                                : "#7c3aed"
-                              : "var(--text-secondary)",
-                          fontWeight: "700",
-                          fontSize: "0.875rem",
-                          cursor: "pointer",
-                          transition: "all 0.15s ease",
-                        }}
-                      >
-                        {cat}
-                      </button>
-                    ))}
-                  </div>
-                  {formErrors.category && (
-                    <p
-                      style={{
-                        color: "var(--danger)",
-                        fontSize: "0.8rem",
-                        marginTop: "0.25rem",
-                      }}
-                    >
-                      {formErrors.category}
-                    </p>
-                  )}
-                </div>
-
-                {/* Name (optional) */}
-                <div className="form-group">
-                  <label
-                    className="form-label"
-                    htmlFor="rb-name"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <FiUser size={15} />
-                    Name&nbsp;
-                    <span
-                      style={{
-                        fontWeight: 400,
-                        color: "var(--text-muted)",
-                        fontSize: "0.8rem",
-                      }}
-                    >
-                      (optional)
-                    </span>
-                  </label>
-                  <input
-                    id="rb-name"
-                    name="name"
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. Juan Dela Cruz"
-                    value={formData.name}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                {/* Received By (optional) */}
-                <div className="form-group">
-                  <label
-                    className="form-label"
-                    htmlFor="rb-received-by"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <FiUser size={15} />
-                    Received By&nbsp;
-                    <span
-                      style={{
-                        fontWeight: 400,
-                        color: "var(--text-muted)",
-                        fontSize: "0.8rem",
-                      }}
-                    >
-                      (optional)
-                    </span>
-                  </label>
-                  <input
-                    id="rb-received-by"
-                    name="receivedBy"
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. Maria Clara"
-                    value={formData.receivedBy}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                {/* Officer In Charge (optional) */}
-                <div className="form-group">
-                  <label
-                    className="form-label"
-                    htmlFor="rb-officer"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <FiUser size={15} />
-                    Officer In Charge&nbsp;
-                    <span
-                      style={{
-                        fontWeight: 400,
-                        color: "var(--text-muted)",
-                        fontSize: "0.8rem",
-                      }}
-                    >
-                      (optional)
-                    </span>
-                  </label>
-                  <select
-                    id="rb-officer"
-                    name="officerInCharge"
-                    className="form-input"
-                    value={formData.officerInCharge}
-                    onChange={handleChange}
-                  >
-                    <option value="">e.g. Kap. Juan</option>
-                    {officers.map((o) => (
-                      <option key={o.id} value={o.name}>
-                        {o.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Date — only shown after a category is picked */}
-                {formData.category && (
-                  <div
-                    key={`date-${formData.category}`}
-                    className="form-group form-field-reveal"
-                  >
-                    <label
-                      className="form-label"
-                      htmlFor="date"
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "0.5rem",
-                      }}
-                    >
-                      <FiCalendar size={15} /> Date & Time{" "}
-                      <span
-                        style={{
-                          fontWeight: 400,
-                          color: "var(--text-muted)",
-                          fontSize: "0.8rem",
-                        }}
-                      >
-                        (optional)
-                      </span>
-                    </label>
-                    <input
-                      id="date"
-                      name="date"
-                      type="datetime-local"
-                      className="form-input"
-                      value={formData.date}
-                      onChange={handleChange}
-                      style={{ cursor: "pointer" }}
-                    />
-                  </div>
-                )}
-
-                {/* Scanned Barcodes (Inventory Sync) */}
-                {formData.category === "Borrowed" && (
-                  <div
-                    key="scanned-borrowed"
-                    className="form-group form-field-reveal"
-                  >
-                    <label
-                      className="form-label"
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "0.5rem",
-                      }}
-                    >
-                      <FiBox size={15} />
-                      Scanned Items
-                      <span
-                        style={{
-                          fontWeight: 400,
-                          color: "var(--text-muted)",
-                          fontSize: "0.8rem",
-                        }}
-                      >
-                        (Focus input and scan barcode)
-                      </span>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="Click here and scan barcode..."
-                      value={addBarcode}
-                      onChange={(e) => setAddBarcode(e.target.value)}
-                      onKeyDown={handleAddBarcodeKeyDown}
-                      style={{ marginBottom: "0.5rem" }}
-                    />
-                    {borrowedWarnAdd && (
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "0.5rem",
-                          background: "#fef2f2",
-                          border: "1px solid #fecaca",
-                          borderRadius: "var(--radius-md)",
-                          padding: "0.5rem 0.75rem",
-                          marginBottom: "0.5rem",
-                          fontSize: "0.8rem",
-                          color: "#b91c1c",
-                          fontWeight: "600",
-                        }}
-                      >
-                        <FiAlertCircle size={15} style={{ flexShrink: 0 }} />
-                        {borrowedWarnAdd}
+              <form id="rb-form" onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+                {/* SECTION 1: RECORD CATEGORY, ENTITY & SCHEDULE */}
+                <div className="rbm-section-card">
+                  <div className="rbm-section-header">
+                    <div className="rbm-section-title-wrap">
+                      <div className="rbm-section-icon" style={{ background: "#eff6ff", color: "#2563eb" }}>
+                        <FiMapPin size={14} />
                       </div>
-                    )}
-                    {formData.scanned_barcodes &&
-                      formData.scanned_barcodes.length > 0 && (
-                        <div
-                          style={{
-                            display: "flex",
-                            flexWrap: "wrap",
-                            gap: "0.5rem",
-                          }}
-                        >
-                          {formData.scanned_barcodes.map((code) => (
-                            <div
-                              key={code}
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "0.25rem",
-                                background: "var(--bg-elevated)",
-                                border: "1px solid var(--border)",
-                                padding: "4px 10px",
-                                borderRadius: "12px",
-                                fontSize: "0.8rem",
-                                fontFamily: "monospace",
-                              }}
-                            >
-                              {code}
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveAddBarcode(code)}
-                                style={{
-                                  border: "none",
-                                  background: "none",
-                                  color: "var(--danger)",
-                                  cursor: "pointer",
-                                  padding: 0,
-                                  display: "flex",
-                                }}
-                              >
-                                <FiX size={14} />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
+                      <h3 className="rbm-section-title">Entity Location, Category &amp; Schedule</h3>
+                    </div>
+                    <span className="rbm-badge-muted">Required Fields</span>
+                  </div>
+
+                  <div className="rbm-grid-location">
+                    {/* Category */}
+                    <div>
+                      <label className="rbm-field-label">
+                        Category <span style={{ color: "var(--danger)" }}>*</span>
+                      </label>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.4rem" }}>
+                        {["Borrowed", "Repair"].map((cat) => (
+                          <button
+                            key={cat}
+                            type="button"
+                            className={`rbm-choice-pill ${
+                              formData.category === cat
+                                ? cat === "Borrowed"
+                                  ? "active-blue"
+                                  : "active-purple"
+                                : ""
+                            }`}
+                            onClick={() => {
+                              setFormData((p) => ({ ...p, category: cat }));
+                              if (formErrors.category) setFormErrors((p) => ({ ...p, category: "" }));
+                            }}
+                          >
+                            {cat}
+                          </button>
+                        ))}
+                      </div>
+                      {formErrors.category && (
+                        <p style={{ color: "var(--danger)", fontSize: "0.72rem", margin: "0.2rem 0 0" }}>
+                          {formErrors.category}
+                        </p>
                       )}
+                    </div>
+
+                    {/* Entity Type */}
+                    <div>
+                      <label className="rbm-field-label">
+                        Entity Type <span style={{ color: "var(--danger)" }}>*</span>
+                      </label>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.4rem" }}>
+                        {["office", "barangay"].map((type) => (
+                          <button
+                            key={type}
+                            type="button"
+                            className={`rbm-choice-pill ${formData.entityType === type ? "active-blue" : ""}`}
+                            onClick={() => setFormData((p) => ({ ...p, entityType: type }))}
+                          >
+                            {type}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Office / Barangay Selection */}
+                    <div>
+                      {formData.entityType === "office" ? (
+                        <SearchableSelect
+                          label="Office"
+                          name="officeId"
+                          icon={FiMapPin}
+                          options={offices}
+                          value={formData.officeId}
+                          onChange={handleChange}
+                          placeholder="Select an office"
+                          error={formErrors.officeId}
+                          required
+                          modal
+                        />
+                      ) : (
+                        <SearchableSelect
+                          label="Barangay"
+                          name="barangay"
+                          icon={FiMapPin}
+                          options={BARANGAYS.map((b) => ({ id: b, name: b }))}
+                          value={formData.barangay}
+                          onChange={handleChange}
+                          placeholder="Select a barangay"
+                          error={formErrors.barangay}
+                          required
+                          modal
+                        />
+                      )}
+                    </div>
+
+                    {/* Date & Time */}
+                    <div>
+                      <label className="rbm-field-label" htmlFor="date">
+                        Date &amp; Time <span style={{ color: "#94a3b8", fontWeight: 500, textTransform: "none" }}>(optional)</span>
+                      </label>
+                      <input
+                        id="date"
+                        name="date"
+                        type="datetime-local"
+                        className="rbm-input"
+                        value={formData.date}
+                        onChange={handleChange}
+                        style={{ cursor: "pointer" }}
+                      />
+                    </div>
                   </div>
-                )}
+                </div>
 
-                {/* Model — only shown after a category is picked */}
-                {formData.category && (
-                  <div
-                    key={`model-${formData.category}`}
-                    className="form-group form-field-reveal"
-                  >
-                    <label
-                      className="form-label"
-                      htmlFor="rb-model"
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "0.5rem",
-                      }}
-                    >
-                      <FiCpu size={15} />
-                      Model
-                      <span
-                        style={{
-                          fontWeight: 400,
-                          color: "var(--text-muted)",
-                          fontSize: "0.8rem",
-                        }}
-                      >
-                        (optional)
-                      </span>
-                    </label>
-                    <input
-                      id="rb-model"
-                      name="model"
-                      type="text"
-                      className="form-input"
-                      placeholder="e.g. HP LaserJet Pro M404n"
-                      value={formData.model}
-                      onChange={handleChange}
-                      disabled={formData.category === "Borrowed"}
-                    />
+                {/* SECTION 2: PERSONNEL & SIGNATORIES */}
+                <div className="rbm-section-card">
+                  <div className="rbm-section-header">
+                    <div className="rbm-section-title-wrap">
+                      <div className="rbm-section-icon" style={{ background: "#f3e8ff", color: "#7c3aed" }}>
+                        <FiUser size={14} />
+                      </div>
+                      <h3 className="rbm-section-title">Client &amp; ICT Personnel</h3>
+                    </div>
                   </div>
-                )}
 
-                {/* Unit Types — only shown after a category is picked */}
-                {formData.category && (
-                  <div
-                    key={`units-${formData.category}`}
-                    className="form-group form-field-reveal"
-                  >
-                    <label
-                      className="form-label"
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "0.5rem",
-                      }}
-                    >
-                      <FiTool size={15} />
-                      Unit Type
-                      <span style={{ color: "var(--danger)" }}>*</span>
-                      <span
-                        style={{
-                          fontWeight: 400,
-                          color: "var(--text-muted)",
-                          fontSize: "0.8rem",
-                          marginLeft: "0.25rem",
-                        }}
+                  <div className="rbm-grid-3">
+                    <div>
+                      <label className="rbm-field-label" htmlFor="rb-name">
+                        Client / Borrower Name <span style={{ color: "#94a3b8", fontWeight: 500, textTransform: "none" }}>(optional)</span>
+                      </label>
+                      <input
+                        id="rb-name"
+                        name="name"
+                        type="text"
+                        className="rbm-input"
+                        placeholder="e.g. Juan Dela Cruz"
+                        value={formData.name}
+                        onChange={handleChange}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="rbm-field-label" htmlFor="rb-received-by">
+                        Received By <span style={{ color: "#94a3b8", fontWeight: 500, textTransform: "none" }}>(optional)</span>
+                      </label>
+                      <input
+                        id="rb-received-by"
+                        name="receivedBy"
+                        type="text"
+                        className="rbm-input"
+                        placeholder="e.g. Maria Clara"
+                        value={formData.receivedBy}
+                        onChange={handleChange}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="rbm-field-label" htmlFor="rb-officer">
+                        Officer In Charge <span style={{ color: "#94a3b8", fontWeight: 500, textTransform: "none" }}>(optional)</span>
+                      </label>
+                      <select
+                        id="rb-officer"
+                        name="officerInCharge"
+                        className="rbm-input"
+                        value={formData.officerInCharge}
+                        onChange={handleChange}
                       >
-                        — click to add, click again to increase qty
-                      </span>
-                    </label>
+                        <option value="">Select officer...</option>
+                        {officers.map((o) => (
+                          <option key={o.id} value={o.name}>
+                            {o.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
 
-                    {/* Clickable unit buttons */}
-                    <div
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: "0.5rem",
-                        marginBottom: "0.75rem",
-                      }}
-                    >
+                {/* SECTION 3: EQUIPMENT UNITS, MODEL & REMARKS */}
+                <div className="rbm-section-card">
+                  <div className="rbm-section-header">
+                    <div className="rbm-section-title-wrap">
+                      <div className="rbm-section-icon" style={{ background: "#ecfdf5", color: "#059669" }}>
+                        <FiTool size={14} />
+                      </div>
+                      <h3 className="rbm-section-title">Equipment Units, Model &amp; Technical Remarks</h3>
+                    </div>
+                    <span className="rbm-badge-muted">
+                      Click unit to add &bull; click × on badge to decrease
+                    </span>
+                  </div>
+
+                  {/* Unit Types Chips */}
+                  <div>
+                    <label className="rbm-field-label">
+                      Unit Types <span style={{ color: "var(--danger)" }}>*</span>
+                    </label>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
                       {UNIT_TYPES.map((unit) => {
                         const qty = selectedUnits[unit.id] || 0;
                         const active = qty > 0;
@@ -2368,359 +2472,269 @@ function RepairBorrowed() {
                             type="button"
                             disabled={formData.category === "Borrowed"}
                             onClick={() => handleUnitClick(unit.id)}
-                            style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: "0.375rem",
-                              padding: "0.45rem 0.875rem",
-                              border: `1.5px solid ${active ? "var(--primary)" : "var(--border)"}`,
-                              borderRadius: "var(--radius-md)",
-                              background: active ? "#eff6ff" : "var(--bg-card)",
-                              color: active
-                                ? "var(--primary)"
-                                : "var(--text-secondary)",
-                              fontWeight: "600",
-                              fontSize: "0.8125rem",
-                              cursor:
-                                formData.category === "Borrowed"
-                                  ? "not-allowed"
-                                  : "pointer",
-                              opacity:
-                                formData.category === "Borrowed" ? 0.45 : 1,
-                              transition: "all 0.15s ease",
-                              position: "relative",
-                            }}
+                            className={`rbm-unit-chip ${active ? "active" : ""}`}
                           >
                             {unit.icon}
-                            {unit.label}
+                            <span>{unit.label}</span>
                             {active && (
                               <span
                                 style={{
                                   display: "inline-flex",
                                   alignItems: "center",
-                                  justifyContent: "center",
-                                  background: "var(--primary)",
+                                  gap: "3px",
+                                  background: "#2563eb",
                                   color: "white",
                                   borderRadius: "9999px",
-                                  minWidth: "20px",
-                                  height: "20px",
-                                  fontSize: "0.7rem",
-                                  fontWeight: "700",
-                                  padding: "0 5px",
+                                  height: "18px",
+                                  fontSize: "0.68rem",
+                                  fontWeight: 700,
+                                  padding: "0 6px",
                                 }}
                               >
                                 {qty}
+                                <span
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleUnitRemove(unit.id);
+                                  }}
+                                  title="Decrease / remove"
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    cursor: "pointer",
+                                    marginLeft: "2px",
+                                  }}
+                                >
+                                  <FiX size={11} />
+                                </span>
                               </span>
                             )}
                           </button>
                         );
                       })}
                     </div>
-
-                    {/* Selected units summary with remove */}
-                    {Object.keys(selectedUnits).length > 0 && (
-                      <div
-                        style={{
-                          background: "var(--bg-elevated)",
-                          border: "1px solid var(--border)",
-                          borderRadius: "var(--radius-md)",
-                          padding: "0.75rem",
-                          display: "flex",
-                          flexWrap: "wrap",
-                          gap: "0.5rem",
-                        }}
-                      >
-                        <span
-                          style={{
-                            fontSize: "0.8rem",
-                            color: "var(--text-muted)",
-                            width: "100%",
-                            marginBottom: "0.25rem",
-                            fontWeight: "600",
-                          }}
-                        >
-                          Selected units:
-                        </span>
-                        {Object.entries(selectedUnits).map(([id, qty]) => (
-                          <div
-                            key={id}
-                            style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: "0.375rem",
-                              background: "white",
-                              border: "1.5px solid var(--primary)",
-                              borderRadius: "var(--radius-md)",
-                              padding: "0.3rem 0.625rem",
-                              fontSize: "0.8125rem",
-                              fontWeight: "600",
-                              color: "var(--primary)",
-                            }}
-                          >
-                            <span>{unitLabel(id)}</span>
-                            <span
-                              style={{
-                                background: "var(--primary)",
-                                color: "white",
-                                borderRadius: "9999px",
-                                padding: "0 6px",
-                                fontSize: "0.7rem",
-                                fontWeight: "700",
-                              }}
-                            >
-                              ×{qty}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleUnitRemove(id)}
-                              title="Decrease / remove"
-                              style={{
-                                border: "none",
-                                background: "transparent",
-                                color: "var(--danger)",
-                                cursor: "pointer",
-                                display: "flex",
-                                alignItems: "center",
-                                padding: 0,
-                                lineHeight: 1,
-                              }}
-                            >
-                              <FiX size={13} />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
                     {formErrors.units && (
-                      <p
-                        style={{
-                          color: "var(--danger)",
-                          fontSize: "0.8rem",
-                          marginTop: "0.25rem",
-                        }}
-                      >
+                      <p style={{ color: "var(--danger)", fontSize: "0.72rem", margin: "0.25rem 0 0" }}>
                         {formErrors.units}
                       </p>
                     )}
                   </div>
-                )}
 
-                {/* Description — only shown after a category is picked */}
-                {formData.category && (
-                  <div
-                    key={`desc-${formData.category}`}
-                    className="form-group form-field-reveal"
-                    style={{
-                      marginBottom:
-                        formData.category === "Borrowed" ? "1rem" : 0,
-                    }}
-                  >
-                    <label
-                      className="form-label"
-                      htmlFor="rb-description"
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "0.5rem",
-                      }}
-                    >
-                      <FiAlertCircle size={15} />
-                      Description
-                      <span
-                        style={{
-                          fontWeight: 400,
-                          color: "var(--text-muted)",
-                          fontSize: "0.8rem",
-                        }}
-                      >
-                        (optional)
-                      </span>
-                    </label>
-                    <textarea
-                      id="rb-description"
-                      name="description"
-                      className="form-textarea"
-                      placeholder="Describe the issue, purpose for borrowing, etc."
-                      value={formData.description}
-                      onChange={handleChange}
-                      rows={4}
-                    />
-                  </div>
-                )}
+                  {/* Borrowed Barcode + Model + Description + Signature OR Repair Model + Description */}
+                  {formData.category === "Borrowed" ? (
+                    <div className="rbm-grid-3" style={{ alignItems: "start" }}>
+                      {/* Col 1: Scanned Barcodes & Model */}
+                      <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
+                        <div>
+                          <label className="rbm-field-label">Scanned Items (Scan Barcode)</label>
+                          <input
+                            type="text"
+                            className="rbm-input"
+                            placeholder="Focus here and scan barcode..."
+                            value={addBarcode}
+                            onChange={(e) => setAddBarcode(e.target.value)}
+                            onKeyDown={handleAddBarcodeKeyDown}
+                          />
+                          {borrowedWarnAdd && (
+                            <div style={{ marginTop: "0.3rem", fontSize: "0.72rem", color: "#b91c1c", fontWeight: 600 }}>
+                              {borrowedWarnAdd}
+                            </div>
+                          )}
+                          {formData.scanned_barcodes && formData.scanned_barcodes.length > 0 && (
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem", marginTop: "0.35rem" }}>
+                              {formData.scanned_barcodes.map((code) => (
+                                <span
+                                  key={code}
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "0.25rem",
+                                    background: "#f1f5f9",
+                                    border: "1px solid #cbd5e1",
+                                    padding: "2px 8px",
+                                    borderRadius: "9999px",
+                                    fontSize: "0.72rem",
+                                    fontFamily: "monospace",
+                                  }}
+                                >
+                                  {code}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveAddBarcode(code)}
+                                    style={{ border: "none", background: "none", color: "var(--danger)", cursor: "pointer", padding: 0, display: "flex" }}
+                                  >
+                                    <FiX size={12} />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
 
-                {/* Signature Pad */}
-                {formData.category === "Borrowed" && (
-                  <div
-                    className="form-group form-field-reveal"
-                    style={{ marginBottom: 0 }}
-                  >
-                    <label
-                      className="form-label"
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "0.5rem",
-                        }}
-                      >
-                        <FiEdit2 size={15} />
-                        Signature{" "}
-                        <span style={{ color: "var(--danger)" }}>*</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          sigPad.current?.clear();
-                          clearWacom();
-                        }}
-                        style={{
-                          background: "none",
-                          border: "none",
-                          color: "var(--primary)",
-                          fontSize: "0.8rem",
-                          cursor: "pointer",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "4px",
-                        }}
-                      >
-                        <FiX size={12} /> Clear
-                      </button>
-                    </label>
-                    <div
-                      style={{
-                        border: "1px solid var(--border)",
-                        borderRadius: "var(--radius-md)",
-                        background: "white",
-                        overflow: "hidden",
-                        position: "relative",
-                      }}
-                    >
-                      {isWacomConnected ? (
-                        <div
-                          style={{
-                            padding: "10px",
-                            textAlign: "center",
-                            position: "relative",
-                          }}
-                        >
-                          <p
-                            style={{
-                              fontSize: "0.8rem",
-                              color: "var(--success)",
-                              marginBottom: "5px",
-                              fontWeight: "bold",
-                            }}
-                          >
-                            <FiCheckCircle
-                              style={{
-                                display: "inline",
-                                verticalAlign: "middle",
-                              }}
-                            />{" "}
-                            Wacom Pad Connected
-                          </p>
-                          <canvas
-                            ref={wacomCanvasRef}
-                            width={800}
-                            height={480}
-                            style={{
-                              width: "100%",
-                              height: "150px",
-                              objectFit: "contain",
-                              border: "1px solid var(--border)",
-                              borderRadius: "4px",
-                            }}
+                        <div>
+                          <label className="rbm-field-label" htmlFor="rb-model">
+                            Model <span style={{ color: "#94a3b8", fontWeight: 500, textTransform: "none" }}>(auto-filled)</span>
+                          </label>
+                          <input
+                            id="rb-model"
+                            name="model"
+                            type="text"
+                            className="rbm-input"
+                            placeholder="Auto-filled on scan"
+                            value={formData.model}
+                            onChange={handleChange}
+                            disabled
                           />
                         </div>
-                      ) : (
-                        <SignatureCanvas
-                          ref={sigPad}
-                          canvasProps={{
-                            style: { width: "100%", height: "150px" },
-                          }}
-                          onEnd={() => {
-                            if (formErrors.signature)
-                              setFormErrors((p) => ({ ...p, signature: "" }));
-                          }}
-                        />
-                      )}
-                    </div>
+                      </div>
 
-                    {!isWacomConnected && (
-                      <div style={{ marginTop: "0.5rem", textAlign: "right" }}>
-                        <button
-                          type="button"
-                          onClick={handleWacomConnect}
-                          disabled={wacomConnecting}
+                      {/* Col 2: Description */}
+                      <div>
+                        <label className="rbm-field-label" htmlFor="rb-description">
+                          Description / Purpose <span style={{ color: "#94a3b8", fontWeight: 500, textTransform: "none" }}>(optional)</span>
+                        </label>
+                        <textarea
+                          id="rb-description"
+                          name="description"
+                          className="rbm-input"
+                          style={{ height: "86px", padding: "0.5rem 0.75rem", resize: "none", fontFamily: "inherit" }}
+                          placeholder="Purpose for borrowing..."
+                          value={formData.description}
+                          onChange={handleChange}
+                        />
+                      </div>
+
+                      {/* Col 3: Signature Pad */}
+                      <div>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.25rem" }}>
+                          <label className="rbm-field-label" style={{ margin: 0 }}>
+                            Borrower Signature <span style={{ color: "var(--danger)" }}>*</span>
+                          </label>
+                          <div style={{ display: "flex", gap: "0.4rem" }}>
+                            {!isWacomConnected && (
+                              <button
+                                type="button"
+                                onClick={handleWacomConnect}
+                                disabled={wacomConnecting}
+                                style={{
+                                  background: "#eff6ff",
+                                  color: "#2563eb",
+                                  padding: "1px 6px",
+                                  borderRadius: "4px",
+                                  border: "1px solid #bfdbfe",
+                                  fontSize: "0.68rem",
+                                  fontWeight: 700,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                {wacomConnecting ? "Connecting..." : "Wacom"}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sigPad.current?.clear();
+                                clearWacom();
+                              }}
+                              style={{
+                                background: "none",
+                                border: "none",
+                                color: "#64748b",
+                                fontSize: "0.68rem",
+                                fontWeight: 600,
+                                cursor: "pointer",
+                              }}
+                            >
+                              Clear
+                            </button>
+                          </div>
+                        </div>
+                        <div
                           style={{
-                            background: "var(--primary)",
-                            color: "white",
-                            padding: "4px 8px",
-                            borderRadius: "4px",
-                            border: "none",
-                            fontSize: "0.75rem",
-                            cursor: "pointer",
-                            opacity: wacomConnecting ? 0.7 : 1,
+                            border: "1px solid #e2e8f0",
+                            borderRadius: "0.65rem",
+                            background: "#f8fafc",
+                            overflow: "hidden",
+                            height: "86px",
                           }}
                         >
-                          {wacomConnecting
-                            ? "Connecting..."
-                            : "Use Wacom Device"}
-                        </button>
+                          {isWacomConnected ? (
+                            <canvas
+                              ref={wacomCanvasRef}
+                              width={800}
+                              height={480}
+                              style={{ width: "100%", height: "86px", objectFit: "contain" }}
+                            />
+                          ) : (
+                            <SignatureCanvas
+                              ref={sigPad}
+                              canvasProps={{ style: { width: "100%", height: "86px" } }}
+                              onEnd={() => {
+                                if (formErrors.signature) setFormErrors((p) => ({ ...p, signature: "" }));
+                              }}
+                            />
+                          )}
+                        </div>
+                        {formErrors.signature && (
+                          <p style={{ color: "var(--danger)", fontSize: "0.72rem", margin: "0.2rem 0 0" }}>
+                            {formErrors.signature}
+                          </p>
+                        )}
                       </div>
-                    )}
-                    {formErrors.signature && (
-                      <p
-                        style={{
-                          color: "var(--danger)",
-                          fontSize: "0.8rem",
-                          marginTop: "0.25rem",
-                        }}
-                      >
-                        {formErrors.signature}
-                      </p>
-                    )}
-                  </div>
-                )}
+                    </div>
+                  ) : (
+                    <div className="rbm-grid-2">
+                      <div>
+                        <label className="rbm-field-label" htmlFor="rb-model">
+                          Equipment Model <span style={{ color: "#94a3b8", fontWeight: 500, textTransform: "none" }}>(optional)</span>
+                        </label>
+                        <input
+                          id="rb-model"
+                          name="model"
+                          type="text"
+                          className="rbm-input"
+                          placeholder="e.g. HP LaserJet Pro M404n"
+                          value={formData.model}
+                          onChange={handleChange}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="rbm-field-label" htmlFor="rb-description">
+                          Issue Description / Remarks <span style={{ color: "#94a3b8", fontWeight: 500, textTransform: "none" }}>(optional)</span>
+                        </label>
+                        <input
+                          id="rb-description"
+                          name="description"
+                          type="text"
+                          className="rbm-input"
+                          placeholder="Describe the issue, repair notes, or remarks..."
+                          value={formData.description}
+                          onChange={handleChange}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
               </form>
             </div>
 
             {/* Footer */}
-            <div className="modal-footer">
-              <button
-                className="btn btn-ghost"
-                onClick={closeModal}
-                disabled={submitting}
-              >
-                <FiX size={16} />
-                Cancel
+            <div className="rbm-footer">
+              <button type="button" className="rbm-cancel-btn" onClick={closeModal} disabled={submitting}>
+                <FiX size={16} /> Cancel
               </button>
-              <button
-                type="submit"
-                form="rb-form"
-                className="btn btn-primary"
-                disabled={submitting}
-              >
+              <button type="submit" form="rb-form" className="rbm-primary-btn" disabled={submitting}>
                 {submitting ? (
                   <>
-                    <div
-                      className="spinner"
-                      style={{ width: "16px", height: "16px" }}
-                    />
-                    Saving'€¦
+                    <div className="spinner" style={{ width: "15px", height: "15px", borderColor: "rgba(255,255,255,0.3)", borderTopColor: "#fff" }} />
+                    Saving...
                   </>
                 ) : (
                   <>
-                    <FiCheckCircle size={16} />
-                    Save Record
+                    <FiCheckCircle size={15} /> Save Record
                   </>
                 )}
               </button>
@@ -2728,710 +2742,483 @@ function RepairBorrowed() {
           </div>
         </div>
       )}
-      {/* '”€'”€ View / Edit Modal '”€'”€ */}
+
+      {/* ── View / Edit Modal ── */}
       {viewRecord && (
-        <div className="modal-overlay" onClick={closeViewModal}>
-          <div
-            className="modal"
-            style={{ maxWidth: "680px" }}
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div className="rbm-overlay" onClick={closeViewModal}>
+          <div className="rbm-dialog" onClick={(e) => e.stopPropagation()}>
             {/* Header */}
-            <div className="modal-header">
-              <h3
-                className="modal-title"
-                style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
-              >
-                <FiEdit2 style={{ color: "var(--primary)" }} />
-                View / Edit Record
-              </h3>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.75rem",
-                }}
-              >
-                {/* Category badge */}
-                {editData.category && (
+            <div className="rbm-header">
+              <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
+                <div className="rbm-brand-icon">
+                  <FiEdit2 size={18} />
+                </div>
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+                    <h2 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 800, color: "#0f172a", letterSpacing: "-0.01em" }}>
+                      View / Edit Record
+                    </h2>
+                    {editData.category && (
+                      <span
+                        className="rbm-title-badge"
+                        style={{
+                          background: editData.category === "Borrowed" ? "#eff6ff" : "#fef3c7",
+                          color: editData.category === "Borrowed" ? "#2563eb" : "#92400e",
+                          border: `1px solid ${editData.category === "Borrowed" ? "#bfdbfe" : "#f59e0b"}`,
+                        }}
+                      >
+                        {editData.category}
+                      </span>
+                    )}
+                  </div>
+                  <p style={{ margin: "0.12rem 0 0", fontSize: "0.75rem", color: "#64748b", fontWeight: 500 }}>
+                    Palayan City ICT Service Desk &bull; Auto-saving enabled
+                  </p>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+                {editData.status && (
                   <span
+                    className="rbm-title-badge"
                     style={{
-                      padding: "0.35rem 1rem",
-                      borderRadius: "var(--radius-md)",
-                      fontWeight: "800",
-                      fontSize: "0.9rem",
-                      background:
-                        editData.category === "Borrowed"
-                          ? "#fef3c7"
-                          : "#fef3c7",
-                      color:
-                        editData.category === "Borrowed"
-                          ? "#92400e"
-                          : "#92400e",
-                      border: `2px solid ${editData.category === "Borrowed" ? "#f59e0b" : "#f59e0b"}`,
+                      background: editData.status === "Returned" ? "#ecfdf5" : "#fef3c7",
+                      color: editData.status === "Returned" ? "#047857" : "#92400e",
+                      border: `1px solid ${editData.status === "Returned" ? "#6ee7b7" : "#fcd34d"}`,
+                      padding: "0.25rem 0.75rem",
                     }}
                   >
-                    {editData.category}
+                    {editData.status}
                   </span>
                 )}
-                <button
-                  className="btn btn-icon btn-ghost"
-                  onClick={closeViewModal}
-                  style={{ width: "36px", height: "36px" }}
-                >
+                <button type="button" className="rbm-close-btn" onClick={closeViewModal} aria-label="Close modal">
                   <FiX size={20} />
                 </button>
               </div>
             </div>
 
             {/* Body */}
-            <div className="modal-body">
+            <div className="rbm-body hide-scrollbar">
               {editError && (
-                <div
-                  className="alert alert-error"
-                  style={{ marginBottom: "1rem" }}
-                >
+                <div className="alert alert-error" style={{ margin: 0, padding: "0.5rem 0.85rem" }}>
                   <FiAlertCircle />
                   {editError}
                 </div>
               )}
 
-              <form id="edit-rb-form" onSubmit={(e) => e.preventDefault()}>
-                {/* Entity Type Selection */}
-                <div className="form-group">
-                  <label
-                    className="form-label"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <FiMapPin size={15} />
-                    Entity Type
-                  </label>
-                  <div style={{ display: "flex", gap: "0.75rem" }}>
-                    {["office", "barangay"].map((type) => (
-                      <button
-                        key={type}
-                        type="button"
-                        onClick={() => {
-                          setEditData((p) => ({ ...p, entityType: type }));
-                          setEditDirty(true);
-                          setLastSaved(null);
-                        }}
-                        style={{
-                          flex: 1,
-                          padding: "0.6rem 1rem",
-                          border: `2px solid ${
-                            editData.entityType === type
-                              ? "var(--primary)"
-                              : "var(--border)"
-                          }`,
-                          borderRadius: "var(--radius-md)",
-                          background:
-                            editData.entityType === type
-                              ? "#eff6ff"
-                              : "var(--bg-card)",
-                          color:
-                            editData.entityType === type
-                              ? "var(--primary)"
-                              : "var(--text-secondary)",
-                          fontWeight: "700",
-                          fontSize: "0.875rem",
-                          cursor: "pointer",
-                          transition: "all 0.15s ease",
-                          textTransform: "capitalize",
-                        }}
-                      >
-                        {type}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Office / Barangay Selection */}
-                {editData.entityType === "office" ? (
-                  <SearchableSelect
-                    label="Office"
-                    name="officeId"
-                    icon={FiMapPin}
-                    options={offices}
-                    value={editData.officeId}
-                    onChange={handleEditChange}
-                    placeholder="Select an office"
-                    modal
-                  />
-                ) : (
-                  <SearchableSelect
-                    label="Barangay"
-                    name="barangay"
-                    icon={FiMapPin}
-                    options={BARANGAYS.map((b) => ({ id: b, name: b }))}
-                    value={editData.barangay}
-                    onChange={handleEditChange}
-                    placeholder="Select a barangay"
-                    modal
-                  />
-                )}
-
-                {/* Name */}
-                <div className="form-group">
-                  <label
-                    className="form-label"
-                    htmlFor="edit-name"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <FiUser size={15} /> Name{" "}
-                    <span
-                      style={{
-                        fontWeight: 400,
-                        color: "var(--text-muted)",
-                        fontSize: "0.8rem",
-                      }}
-                    >
-                      (optional)
-                    </span>
-                  </label>
-                  <input
-                    id="edit-name"
-                    name="name"
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. Juan Dela Cruz"
-                    value={editData.name || ""}
-                    onChange={handleEditChange}
-                  />
-                </div>
-
-                {/* Received By */}
-                <div className="form-group">
-                  <label
-                    className="form-label"
-                    htmlFor="edit-received-by"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <FiUser size={15} /> Received By{" "}
-                    <span
-                      style={{
-                        fontWeight: 400,
-                        color: "var(--text-muted)",
-                        fontSize: "0.8rem",
-                      }}
-                    >
-                      (optional)
-                    </span>
-                  </label>
-                  <input
-                    id="edit-received-by"
-                    name="receivedBy"
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. Maria Clara"
-                    value={editData.receivedBy || ""}
-                    onChange={handleEditChange}
-                  />
-                </div>
-
-                {/* Officer In Charge */}
-                <div className="form-group">
-                  <label
-                    className="form-label"
-                    htmlFor="edit-officer"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <FiUser size={15} /> Officer In Charge{" "}
-                    <span
-                      style={{
-                        fontWeight: 400,
-                        color: "var(--text-muted)",
-                        fontSize: "0.8rem",
-                      }}
-                    >
-                      (optional)
-                    </span>
-                  </label>
-                  <select
-                    id="edit-officer"
-                    name="officerInCharge"
-                    className="form-input"
-                    value={editData.officerInCharge || ""}
-                    onChange={handleEditChange}
-                  >
-                    <option value="">e.g. Kap. Juan</option>
-                    {officers.map((o) => (
-                      <option key={o.id} value={o.name}>
-                        {o.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Date */}
-                <div className="form-group">
-                  <label
-                    className="form-label"
-                    htmlFor="edit-date"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <FiCalendar size={15} /> Date & Time{" "}
-                    <span
-                      style={{
-                        fontWeight: 400,
-                        color: "var(--text-muted)",
-                        fontSize: "0.8rem",
-                      }}
-                    >
-                      (optional)
-                    </span>
-                  </label>
-                  <input
-                    id="edit-date"
-                    name="date"
-                    type="datetime-local"
-                    className="form-input"
-                    value={
-                      editData.date
-                        ? new Date(editData.date).toISOString().slice(0, 16)
-                        : ""
-                    }
-                    onChange={handleEditChange}
-                    style={{ cursor: "pointer" }}
-                  />
-                </div>
-
-                {/* Unit Types */}
-                <div className="form-group">
-                  <label
-                    className="form-label"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <FiTool size={15} /> Unit Types
-                    <span
-                      style={{
-                        fontWeight: 400,
-                        color: "var(--text-muted)",
-                        fontSize: "0.8rem",
-                        marginLeft: "0.25rem",
-                      }}
-                    >
-                      — click to add, × to decrease
-                    </span>
-                  </label>
-                  <div
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      gap: "0.5rem",
-                      marginBottom: "0.75rem",
-                    }}
-                  >
-                    {UNIT_TYPES.map((unit) => {
-                      const qty = editUnits[unit.id] || 0;
-                      const active = qty > 0;
-                      return (
-                        <button
-                          key={unit.id}
-                          type="button"
-                          onClick={() => handleEditUnitClick(unit.id)}
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "0.375rem",
-                            padding: "0.45rem 0.875rem",
-                            border: `1.5px solid ${active ? "var(--primary)" : "var(--border)"}`,
-                            borderRadius: "var(--radius-md)",
-                            background: active ? "#eff6ff" : "var(--bg-card)",
-                            color: active
-                              ? "var(--primary)"
-                              : "var(--text-secondary)",
-                            fontWeight: "600",
-                            fontSize: "0.8125rem",
-                            cursor: "pointer",
-                            transition: "all 0.15s ease",
-                          }}
-                        >
-                          {unit.icon}
-                          {unit.label}
-                          {active && (
-                            <span
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                background: "var(--primary)",
-                                color: "white",
-                                borderRadius: "9999px",
-                                minWidth: "20px",
-                                height: "20px",
-                                fontSize: "0.7rem",
-                                fontWeight: "700",
-                                padding: "0 5px",
-                              }}
-                            >
-                              {qty}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {Object.keys(editUnits).length > 0 && (
-                    <div
-                      style={{
-                        background: "var(--bg-elevated)",
-                        border: "1px solid var(--border)",
-                        borderRadius: "var(--radius-md)",
-                        padding: "0.75rem",
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: "0.5rem",
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: "0.8rem",
-                          color: "var(--text-muted)",
-                          width: "100%",
-                          marginBottom: "0.25rem",
-                          fontWeight: "600",
-                        }}
-                      >
-                        Selected units:
-                      </span>
-                      {Object.entries(editUnits).map(([id, qty]) => (
-                        <div
-                          key={id}
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "0.375rem",
-                            background: "white",
-                            border: "1.5px solid var(--primary)",
-                            borderRadius: "var(--radius-md)",
-                            padding: "0.3rem 0.625rem",
-                            fontSize: "0.8125rem",
-                            fontWeight: "600",
-                            color: "var(--primary)",
-                          }}
-                        >
-                          <span>{unitLabel(id)}</span>
-                          <span
-                            style={{
-                              background: "var(--primary)",
-                              color: "white",
-                              borderRadius: "9999px",
-                              padding: "0 6px",
-                              fontSize: "0.7rem",
-                              fontWeight: "700",
-                            }}
-                          >
-                            —{qty}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleEditUnitRemove(id)}
-                            style={{
-                              border: "none",
-                              background: "transparent",
-                              color: "var(--danger)",
-                              cursor: "pointer",
-                              display: "flex",
-                              alignItems: "center",
-                              padding: 0,
-                              lineHeight: 1,
-                            }}
-                          >
-                            <FiX size={13} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Scanned Barcodes (Inventory Sync) */}
-                {editData.category === "Borrowed" && (
-                  <div className="form-group">
-                    <label
-                      className="form-label"
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "0.5rem",
-                      }}
-                    >
-                      <FiBox size={15} />
-                      Scanned Items
-                    </label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="Click here and scan barcode to add..."
-                      value={editBarcode}
-                      onChange={(e) => setEditBarcode(e.target.value)}
-                      onKeyDown={handleEditBarcodeKeyDown}
-                      style={{ marginBottom: "0.5rem" }}
-                    />
-                    {borrowedWarnEdit && (
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "0.5rem",
-                          background: "#fef2f2",
-                          border: "1px solid #fecaca",
-                          borderRadius: "var(--radius-md)",
-                          padding: "0.5rem 0.75rem",
-                          marginBottom: "0.5rem",
-                          fontSize: "0.8rem",
-                          color: "#b91c1c",
-                          fontWeight: "600",
-                        }}
-                      >
-                        <FiAlertCircle size={15} style={{ flexShrink: 0 }} />
-                        {borrowedWarnEdit}
+              <form id="edit-rb-form" onSubmit={(e) => e.preventDefault()} style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+                {/* SECTION 1: ENTITY LOCATION & SCHEDULE */}
+                <div className="rbm-section-card">
+                  <div className="rbm-section-header">
+                    <div className="rbm-section-title-wrap">
+                      <div className="rbm-section-icon" style={{ background: "#eff6ff", color: "#2563eb" }}>
+                        <FiMapPin size={14} />
                       </div>
-                    )}
-                    {editData.scanned_barcodes &&
-                      editData.scanned_barcodes.length > 0 && (
-                        <div
-                          style={{
-                            display: "flex",
-                            flexWrap: "wrap",
-                            gap: "0.5rem",
-                          }}
-                        >
-                          {editData.scanned_barcodes.map((code) => (
-                            <div
-                              key={code}
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "0.25rem",
-                                background: "white",
-                                border: "1px solid var(--border)",
-                                padding: "4px 10px",
-                                borderRadius: "12px",
-                                fontSize: "0.8rem",
-                                fontFamily: "monospace",
-                                boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
-                              }}
-                            >
-                              {code}
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveEditBarcode(code)}
-                                style={{
-                                  border: "none",
-                                  background: "none",
-                                  color: "var(--danger)",
-                                  cursor: "pointer",
-                                  padding: 0,
-                                  display: "flex",
-                                }}
-                              >
-                                <FiX size={14} />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                      <h3 className="rbm-section-title">Entity Demographics &amp; Schedule</h3>
+                    </div>
+                    <span className="rbm-badge-muted">Required Fields</span>
                   </div>
-                )}
 
-                {/* Model */}
-                <div className="form-group">
-                  <label
-                    className="form-label"
-                    htmlFor="edit-model"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <FiCpu size={15} /> Model{" "}
-                    <span
-                      style={{
-                        fontWeight: 400,
-                        color: "var(--text-muted)",
-                        fontSize: "0.8rem",
-                      }}
-                    >
-                      (optional)
-                    </span>
-                  </label>
-                  <input
-                    id="edit-model"
-                    name="model"
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. HP LaserJet Pro M404n"
-                    value={editData.model || ""}
-                    onChange={handleEditChange}
-                    disabled={editData.category === "Borrowed"}
-                  />
-                </div>
+                  <div className="rbm-grid-edit-location">
+                    <div>
+                      <label className="rbm-field-label">Entity Type</label>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.4rem" }}>
+                        {["office", "barangay"].map((type) => (
+                          <button
+                            key={type}
+                            type="button"
+                            className={`rbm-choice-pill ${editData.entityType === type ? "active-blue" : ""}`}
+                            onClick={() => {
+                              setEditData((p) => ({ ...p, entityType: type }));
+                              setEditDirty(true);
+                              setLastSaved(null);
+                            }}
+                          >
+                            {type}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
 
-                {/* Description */}
-                <div
-                  className="form-group"
-                  style={{
-                    marginBottom:
-                      editData.category === "Borrowed" && editData.signature
-                        ? "1rem"
-                        : 0,
-                  }}
-                >
-                  <label
-                    className="form-label"
-                    htmlFor="edit-description"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <FiAlertCircle size={15} /> Description{" "}
-                    <span
-                      style={{
-                        fontWeight: 400,
-                        color: "var(--text-muted)",
-                        fontSize: "0.8rem",
-                      }}
-                    >
-                      (optional)
-                    </span>
-                  </label>
-                  <textarea
-                    id="edit-description"
-                    name="description"
-                    className="form-textarea"
-                    rows={3}
-                    placeholder="Describe the issue or purpose..."
-                    value={editData.description || ""}
-                    onChange={handleEditChange}
-                  />
-                </div>
+                    <div>
+                      {editData.entityType === "office" ? (
+                        <SearchableSelect
+                          label="Office"
+                          name="officeId"
+                          icon={FiMapPin}
+                          options={offices}
+                          value={editData.officeId}
+                          onChange={handleEditChange}
+                          placeholder="Select an office"
+                          modal
+                        />
+                      ) : (
+                        <SearchableSelect
+                          label="Barangay"
+                          name="barangay"
+                          icon={FiMapPin}
+                          options={BARANGAYS.map((b) => ({ id: b, name: b }))}
+                          value={editData.barangay}
+                          onChange={handleEditChange}
+                          placeholder="Select a barangay"
+                          modal
+                        />
+                      )}
+                    </div>
 
-                {/* Signature View */}
-                {editData.category === "Borrowed" && editData.signature && (
-                  <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label
-                      className="form-label"
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "0.5rem",
-                      }}
-                    >
-                      <FiEdit2 size={15} /> Signature
-                    </label>
-                    <div
-                      style={{
-                        border: "1px solid var(--border)",
-                        borderRadius: "var(--radius-md)",
-                        background: "white",
-                        padding: "0.5rem",
-                        display: "flex",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <img
-                        src={editData.signature}
-                        alt="Signature"
-                        style={{ maxHeight: "150px" }}
+                    <div>
+                      <label className="rbm-field-label" htmlFor="edit-date">
+                        Date &amp; Time <span style={{ color: "#94a3b8", fontWeight: 500, textTransform: "none" }}>(optional)</span>
+                      </label>
+                      <input
+                        id="edit-date"
+                        name="date"
+                        type="datetime-local"
+                        className="rbm-input"
+                        value={
+                          editData.date
+                            ? new Date(editData.date).toISOString().slice(0, 16)
+                            : ""
+                        }
+                        onChange={handleEditChange}
+                        style={{ cursor: "pointer" }}
                       />
                     </div>
                   </div>
-                )}
+                </div>
+
+                {/* SECTION 2: CLIENT & ICT PERSONNEL */}
+                <div className="rbm-section-card">
+                  <div className="rbm-section-header">
+                    <div className="rbm-section-title-wrap">
+                      <div className="rbm-section-icon" style={{ background: "#f3e8ff", color: "#7c3aed" }}>
+                        <FiUser size={14} />
+                      </div>
+                      <h3 className="rbm-section-title">Client &amp; ICT Personnel</h3>
+                    </div>
+                  </div>
+
+                  <div className="rbm-grid-3">
+                    <div>
+                      <label className="rbm-field-label" htmlFor="edit-name">
+                        Name <span style={{ color: "#94a3b8", fontWeight: 500, textTransform: "none" }}>(optional)</span>
+                      </label>
+                      <input
+                        id="edit-name"
+                        name="name"
+                        type="text"
+                        className="rbm-input"
+                        placeholder="e.g. Juan Dela Cruz"
+                        value={editData.name || ""}
+                        onChange={handleEditChange}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="rbm-field-label" htmlFor="edit-received-by">
+                        Received By <span style={{ color: "#94a3b8", fontWeight: 500, textTransform: "none" }}>(optional)</span>
+                      </label>
+                      <input
+                        id="edit-received-by"
+                        name="receivedBy"
+                        type="text"
+                        className="rbm-input"
+                        placeholder="e.g. Maria Clara"
+                        value={editData.receivedBy || ""}
+                        onChange={handleEditChange}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="rbm-field-label" htmlFor="edit-officer">
+                        Officer In Charge <span style={{ color: "#94a3b8", fontWeight: 500, textTransform: "none" }}>(optional)</span>
+                      </label>
+                      <select
+                        id="edit-officer"
+                        name="officerInCharge"
+                        className="rbm-input"
+                        value={editData.officerInCharge || ""}
+                        onChange={handleEditChange}
+                      >
+                        <option value="">e.g. Kap. Juan</option>
+                        {officers.map((o) => (
+                          <option key={o.id} value={o.name}>
+                            {o.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* SECTION 3: EQUIPMENT UNITS, MODEL & REMARKS */}
+                <div className="rbm-section-card">
+                  <div className="rbm-section-header">
+                    <div className="rbm-section-title-wrap">
+                      <div className="rbm-section-icon" style={{ background: "#ecfdf5", color: "#059669" }}>
+                        <FiTool size={14} />
+                      </div>
+                      <h3 className="rbm-section-title">Equipment Units, Model &amp; Technical Remarks</h3>
+                    </div>
+                    <span className="rbm-badge-muted">
+                      Click unit to add &bull; click × on badge to decrease
+                    </span>
+                  </div>
+
+                  {/* Unit Types */}
+                  <div>
+                    <label className="rbm-field-label">Unit Types</label>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
+                      {UNIT_TYPES.map((unit) => {
+                        const qty = editUnits[unit.id] || 0;
+                        const active = qty > 0;
+                        return (
+                          <button
+                            key={unit.id}
+                            type="button"
+                            onClick={() => handleEditUnitClick(unit.id)}
+                            className={`rbm-unit-chip ${active ? "active" : ""}`}
+                          >
+                            {unit.icon}
+                            <span>{unit.label}</span>
+                            {active && (
+                              <span
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "3px",
+                                  background: "#2563eb",
+                                  color: "white",
+                                  borderRadius: "9999px",
+                                  height: "18px",
+                                  fontSize: "0.68rem",
+                                  fontWeight: 700,
+                                  padding: "0 6px",
+                                }}
+                              >
+                                {qty}
+                                <span
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleEditUnitRemove(unit.id);
+                                  }}
+                                  title="Decrease / remove"
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    cursor: "pointer",
+                                    marginLeft: "2px",
+                                  }}
+                                >
+                                  <FiX size={11} />
+                                </span>
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Scanned Barcodes + Model + Description (+ Signature if Borrowed) */}
+                  {editData.category === "Borrowed" ? (
+                    <div className="rbm-grid-3" style={{ alignItems: "start" }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
+                        <div>
+                          <label className="rbm-field-label">Scanned Items</label>
+                          <input
+                            type="text"
+                            className="rbm-input"
+                            placeholder="Click here and scan barcode..."
+                            value={editBarcode}
+                            onChange={(e) => setEditBarcode(e.target.value)}
+                            onKeyDown={handleEditBarcodeKeyDown}
+                          />
+                          {borrowedWarnEdit && (
+                            <div style={{ marginTop: "0.25rem", fontSize: "0.72rem", color: "#b91c1c", fontWeight: 600 }}>
+                              {borrowedWarnEdit}
+                            </div>
+                          )}
+                          {editData.scanned_barcodes && editData.scanned_barcodes.length > 0 && (
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem", marginTop: "0.35rem" }}>
+                              {editData.scanned_barcodes.map((code) => (
+                                <span
+                                  key={code}
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "0.25rem",
+                                    background: "#f1f5f9",
+                                    border: "1px solid #cbd5e1",
+                                    padding: "2px 8px",
+                                    borderRadius: "9999px",
+                                    fontSize: "0.72rem",
+                                    fontFamily: "monospace",
+                                  }}
+                                >
+                                  {code}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveEditBarcode(code)}
+                                    style={{ border: "none", background: "none", color: "var(--danger)", cursor: "pointer", padding: 0, display: "flex" }}
+                                  >
+                                    <FiX size={12} />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div>
+                          <label className="rbm-field-label" htmlFor="edit-model">
+                            Model <span style={{ color: "#94a3b8", fontWeight: 500, textTransform: "none" }}>(optional)</span>
+                          </label>
+                          <input
+                            id="edit-model"
+                            name="model"
+                            type="text"
+                            className="rbm-input"
+                            placeholder="e.g. HP LaserJet Pro M404n"
+                            value={editData.model || ""}
+                            onChange={handleEditChange}
+                            disabled
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="rbm-field-label" htmlFor="edit-description">
+                          Description <span style={{ color: "#94a3b8", fontWeight: 500, textTransform: "none" }}>(optional)</span>
+                        </label>
+                        <textarea
+                          id="edit-description"
+                          name="description"
+                          className="rbm-input"
+                          style={{ height: "82px", padding: "0.5rem 0.75rem", resize: "none", fontFamily: "inherit" }}
+                          placeholder="Describe the issue or purpose..."
+                          value={editData.description || ""}
+                          onChange={handleEditChange}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="rbm-field-label">Borrower Signature</label>
+                        <div
+                          style={{
+                            border: "1px solid #e2e8f0",
+                            borderRadius: "0.65rem",
+                            background: "#f8fafc",
+                            height: "82px",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            padding: "0.35rem",
+                          }}
+                        >
+                          {editData.signature ? (
+                            <img
+                              src={editData.signature}
+                              alt="Signature"
+                              style={{ maxHeight: "70px", maxWidth: "100%", objectFit: "contain" }}
+                            />
+                          ) : (
+                            <span style={{ fontSize: "0.75rem", color: "#94a3b8", fontStyle: "italic" }}>
+                              No signature on file
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rbm-grid-2">
+                      <div>
+                        <label className="rbm-field-label" htmlFor="edit-model">
+                          Model <span style={{ color: "#94a3b8", fontWeight: 500, textTransform: "none" }}>(optional)</span>
+                        </label>
+                        <input
+                          id="edit-model"
+                          name="model"
+                          type="text"
+                          className="rbm-input"
+                          placeholder="e.g. HP LaserJet Pro M404n"
+                          value={editData.model || ""}
+                          onChange={handleEditChange}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="rbm-field-label" htmlFor="edit-description">
+                          Description / Remarks <span style={{ color: "#94a3b8", fontWeight: 500, textTransform: "none" }}>(optional)</span>
+                        </label>
+                        <input
+                          id="edit-description"
+                          name="description"
+                          type="text"
+                          className="rbm-input"
+                          placeholder="Describe the issue or purpose..."
+                          value={editData.description || ""}
+                          onChange={handleEditChange}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
               </form>
             </div>
 
             {/* Footer */}
-            <div
-              className="modal-footer"
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <div
-                style={{
-                  fontSize: "0.85rem",
-                  color: "var(--text-muted)",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.5rem",
-                }}
-              >
-                {editSaving && (
-                  <>
-                    <div
-                      className="spinner"
-                      style={{ width: "14px", height: "14px" }}
-                    />{" "}
-                    <span
-                      style={{ color: "var(--primary)", fontWeight: "600" }}
-                    >
-                      Saving...
-                    </span>
-                  </>
-                )}
-                {!editSaving && lastSaved && (
-                  <>
-                    <FiCheckCircle style={{ color: "var(--success)" }} />{" "}
-                    <span
-                      style={{ color: "var(--success)", fontWeight: "600" }}
-                    >
-                      All changes saved
-                    </span>
-                  </>
-                )}
-                {!editSaving && !lastSaved && !editDirty && (
-                  <span>No changes</span>
-                )}
+            <div className="rbm-footer">
+              <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+                <button type="button" className="rbm-cancel-btn" onClick={closeViewModal}>
+                  <FiX size={16} /> Close
+                </button>
+                <div style={{ fontSize: "0.78rem", color: "#64748b", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                  {editSaving && (
+                    <>
+                      <div className="spinner" style={{ width: "13px", height: "13px" }} />
+                      <span style={{ color: "var(--primary)", fontWeight: 600 }}>Saving...</span>
+                    </>
+                  )}
+                  {!editSaving && lastSaved && (
+                    <>
+                      <FiCheckCircle style={{ color: "var(--success)" }} size={14} />
+                      <span style={{ color: "var(--success)", fontWeight: 600 }}>All changes saved</span>
+                    </>
+                  )}
+                  {!editSaving && !lastSaved && !editDirty && (
+                    <span>No changes</span>
+                  )}
+                </div>
               </div>
-              <div style={{ display: "flex", gap: "0.5rem" }}>
+
+              <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
                 {editData.category === "Borrowed" && (
                   <button
+                    type="button"
                     className="btn btn-outline"
                     onClick={generateContract}
                     style={{
-                      borderColor: "var(--primary)",
-                      color: "var(--primary)",
-                      display: "flex",
+                      borderColor: "#bfdbfe",
+                      background: "#eff6ff",
+                      color: "#2563eb",
+                      borderRadius: "9999px",
+                      height: "36px",
+                      padding: "0 1rem",
+                      fontSize: "0.8rem",
+                      fontWeight: 700,
+                      display: "inline-flex",
                       alignItems: "center",
                       gap: "0.4rem",
                     }}
                   >
-                    <FiDownload size={14} /> Contract
+                    <FiDownload size={14} /> Contract PDF
                   </button>
                 )}
-                <button className="btn btn-outline" onClick={closeViewModal}>
-                  Close
+                <button type="button" className="rbm-primary-btn" onClick={closeViewModal}>
+                  <FiCheckCircle size={15} /> Done
                 </button>
               </div>
             </div>
