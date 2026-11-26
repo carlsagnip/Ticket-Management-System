@@ -501,31 +501,160 @@ function Preview({ session }) {
       <div
         className="page-container"
         style={{
-          minHeight: "100vh",
+          height: "calc(100dvh + env(safe-area-inset-bottom, 0px))",
+          minHeight: "100dvh",
           display: "flex",
           flexDirection: "column",
-          overflow: "auto",
+          overflow: "hidden",
           filter: showLoginModal ? "blur(5px)" : "none",
           transition: "filter 0.3s ease",
         }}
       >
-      <div
-        className="container"
-        style={{
-          paddingTop: "2rem",
-          paddingBottom: "2rem",
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-        }}
-      >
-        <div
+        {/* Palayan Transpo-style Sticky Safe-Area Header */}
+        <header
           style={{
-            flex: 1,
+            position: "sticky",
+            top: 0,
+            zIndex: 30,
             display: "flex",
-            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "space-between",
+            height: "calc(3.5rem + env(safe-area-inset-top, 0px))",
+            paddingTop: "env(safe-area-inset-top, 0px)",
+            paddingLeft: "1rem",
+            paddingRight: "1rem",
+            backgroundColor: "rgb(245, 247, 250)",
+            borderBottom: "1px solid rgba(0, 0, 0, 0.07)",
+            flexShrink: 0,
           }}
         >
+          <div
+            style={{
+              position: "absolute",
+              inset: "0 0 auto 0",
+              height: "env(safe-area-inset-top, 0px)",
+              background:
+                "linear-gradient(to bottom, rgba(0,0,0,0.04), transparent)",
+              pointerEvents: "none",
+            }}
+          />
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.65rem",
+              minWidth: 0,
+            }}
+          >
+            <img
+              src="/ict-logo.png"
+              alt="Palayan ICT"
+              onError={(e) => {
+                e.currentTarget.src = "/logo.jpg";
+              }}
+              style={{
+                width: "32px",
+                height: "32px",
+                borderRadius: "0.5rem",
+                objectFit: "contain",
+                flexShrink: 0,
+              }}
+            />
+            <div
+              style={{
+                width: "1px",
+                height: "16px",
+                background: "var(--border)",
+                flexShrink: 0,
+              }}
+            />
+            <span
+              style={{
+                fontSize: "0.875rem",
+                fontWeight: 700,
+                color: "var(--text-primary)",
+                letterSpacing: "-0.01em",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              Live Tickets
+            </span>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <button
+              type="button"
+              onClick={() => navigate("/submit")}
+              style={{
+                height: "32px",
+                padding: "0 0.75rem",
+                borderRadius: "0.6rem",
+                border: "none",
+                background: "var(--primary)",
+                color: "white",
+                fontSize: "0.75rem",
+                fontWeight: 700,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.35rem",
+                cursor: "pointer",
+              }}
+            >
+              <FiPlus size={14} /> New Ticket
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (session) {
+                  navigate("/admin/dashboard");
+                } else {
+                  setShowLoginModal(true);
+                }
+              }}
+              style={{
+                height: "32px",
+                width: "32px",
+                borderRadius: "0.6rem",
+                border: "1px solid var(--border)",
+                background: "white",
+                color: "var(--text-secondary)",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+              }}
+              title={session ? "Go to Admin Dashboard" : "Admin Login"}
+            >
+              {session ? <FiShield size={15} /> : <FiLock size={15} />}
+            </button>
+          </div>
+        </header>
+
+        <div
+          className="container"
+          style={{
+            paddingTop: "0.65rem",
+            paddingBottom: "max(env(safe-area-inset-bottom, 0px), 0.65rem)",
+            paddingLeft: "0.75rem",
+            paddingRight: "0.75rem",
+            flex: 1,
+            minHeight: 0,
+            display: "flex",
+            flexDirection: "column",
+            overflow: "hidden",
+          }}
+        >
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+            }}
+          >
           {fetchError && (
             <div className="alert alert-error" style={{ marginBottom: "1rem" }}>
               Error loading data: {fetchError}. Please check your internet connection or refresh the page.
@@ -1185,6 +1314,12 @@ function Preview({ session }) {
                 <span>{filteredTickets.length}</span>
               </button>
             </div>
+            {showMobileFilters && (
+              <div
+                style={{ position: "fixed", inset: 0, zIndex: 199 }}
+                onClick={() => setShowMobileFilters(false)}
+              />
+            )}
           </div>
 
           {/* Custom Date Picker - Shows when Custom Range is selected */}

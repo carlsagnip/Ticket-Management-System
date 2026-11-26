@@ -130,6 +130,21 @@ function AdminDashboard() {
       ? "Settings"
       : navItems.find((t) => t.id === activeTab)?.label || "Dashboard";
 
+  // Detect iOS / Android platform for standalone Web App bottom safe-area (matching palayan_transpo BottomNav.jsx)
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
+  const isIOS =
+    /iPad|iPhone|iPod/.test(ua) ||
+    (typeof navigator !== "undefined" &&
+      navigator.platform === "MacIntel" &&
+      navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/.test(ua);
+  const navBarHeight = isIOS ? "4.75rem" : isAndroid ? "3.5rem" : "3.25rem";
+  const navPaddingBottom = isIOS
+    ? "env(safe-area-inset-bottom, 44px)"
+    : isAndroid
+      ? "env(safe-area-inset-bottom, 6px)"
+      : "0px";
+
   return (
     <>
       <style
@@ -137,8 +152,8 @@ function AdminDashboard() {
           __html: `
         .admin-layout {
           display: flex;
-          height: 100dvh;
           min-height: 100dvh;
+          height: calc(100dvh + env(safe-area-inset-bottom, 0px));
           width: 100vw;
           overflow: hidden;
           background-color: var(--bg-dark);
@@ -199,17 +214,20 @@ function AdminDashboard() {
           flex-direction: column;
           overflow: hidden;
           position: relative;
-          height: 100dvh;
+          min-height: 100dvh;
+          height: calc(100dvh + env(safe-area-inset-bottom, 0px));
         }
         /* Palayan Transpo-style Compact Sticky Mobile Header */
         .admin-mobile-header {
           display: none;
-          background: #f5f7fa;
+          position: sticky;
+          top: 0;
+          background: rgb(245, 247, 250);
           border-bottom: 1px solid rgba(0, 0, 0, 0.07);
-          height: calc(3.25rem + env(safe-area-inset-top, 0px));
+          height: calc(3.5rem + env(safe-area-inset-top, 0px));
           padding-top: env(safe-area-inset-top, 0px);
-          padding-left: 0.875rem;
-          padding-right: 0.875rem;
+          padding-left: 1rem;
+          padding-right: 1rem;
           align-items: center;
           justify-content: space-between;
           z-index: 40;
@@ -220,7 +238,6 @@ function AdminDashboard() {
           display: none;
           background: #f5f7fa;
           border-top: 1px solid rgba(0, 0, 0, 0.07);
-          padding-bottom: env(safe-area-inset-bottom, 4px);
           z-index: 40;
           flex-shrink: 0;
           user-select: none;
@@ -230,8 +247,8 @@ function AdminDashboard() {
           display: flex;
           align-items: center;
           justify-content: space-around;
-          height: 3.35rem;
-          padding: 0 0.25rem;
+          padding: 0 0.5rem;
+          position: relative;
         }
         .bottom-nav-item {
           position: relative;
@@ -919,8 +936,15 @@ function AdminDashboard() {
           </div>
 
           {/* Palayan Transpo-style Mobile Bottom Navigation Bar */}
-          <nav className="admin-bottom-nav" aria-label="Mobile navigation">
-            <div className="admin-bottom-nav-inner">
+          <nav
+            className="admin-bottom-nav"
+            aria-label="Mobile navigation"
+            style={{ paddingBottom: navPaddingBottom }}
+          >
+            <div
+              className="admin-bottom-nav-inner"
+              style={{ height: navBarHeight }}
+            >
               {primaryBottomTabs.map((tab) => {
                 const isActive = activeTab === tab.id;
                 const hasBadge = tab.id === "tickets" && openTicketCount > 0;

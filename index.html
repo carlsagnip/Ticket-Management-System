@@ -1,13 +1,67 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/jpg" href="/logo.jpg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Palayan City ICT Division Sys</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/ict-logo.png" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, shrink-to-fit=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Palayan ICT" />
+  <meta name="application-name" content="Palayan ICT" />
+
+  <!-- iOS & Mobile Dynamic Status Bar / Theme Color -->
+  <meta name="theme-color" content="#f5f7fa" id="theme-color-meta" />
+
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/ict-logo.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/ict-logo.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="/ict-logo.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="/ict-logo.png" />
+
+  <meta name="description"
+    content="Palayan City ICT Division - Ticket Management, Equipment Borrowing & Operations Portal" />
+  <title>Palayan ICT</title>
+
+  <script>
+    // Sync status bar color immediately on boot
+    (function () {
+      try {
+        var color = '#f5f7fa';
+        document.documentElement.style.backgroundColor = color;
+        document.documentElement.style.colorScheme = 'light';
+        var meta = document.getElementById('theme-color-meta');
+        if (meta) {
+          meta.setAttribute('content', color);
+        }
+      } catch (e) { }
+    })();
+
+    // Prevent iOS Safari and mobile browsers from zooming out or scaling the application viewport
+    (function () {
+      try {
+        var preventGesture = function (e) {
+          e.preventDefault();
+        };
+        document.addEventListener('gesturestart', preventGesture, { passive: false });
+        document.addEventListener('gesturechange', preventGesture, { passive: false });
+        document.addEventListener('gestureend', preventGesture, { passive: false });
+
+        document.addEventListener('touchmove', function (e) {
+          if (e.touches && e.touches.length > 1) {
+            e.preventDefault();
+          }
+        }, { passive: false });
+      } catch (e) { }
+    })();
+  </script>
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+
 </html>
