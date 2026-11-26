@@ -115,7 +115,7 @@ function AdminDashboard() {
     { id: "inventory", label: "Inventory", shortLabel: "Inventory", icon: <FiBox size={18} /> },
     { id: "calendar", label: "Calendar", shortLabel: "Calendar", icon: <FiCalendar size={18} /> },
     { id: "ictEvents", label: "ICT Events", shortLabel: "Events", icon: <FiList size={18} /> },
-    { id: "leaves", label: "Leaves & Offsets", shortLabel: "Leaves", icon: <FiClock size={18} /> },
+    { id: "leaves", label: "Offsets", shortLabel: "Offsets", icon: <FiClock size={18} /> },
     { id: "roulette", label: "Roulette", shortLabel: "Roulette", icon: <FiTarget size={18} /> },
   ];
 

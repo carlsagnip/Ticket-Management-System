@@ -127,7 +127,7 @@ export default function CalendarView() {
     setLoading(true);
     try {
       const [leavesRes, eventsRes] = await Promise.all([
-        supabase.from('leave_offsets').select('*'),
+        supabase.from('leave_offsets').select('*').eq('type', 'Offset'),
         supabase.from('ict_events').select('*')
       ]);
 
@@ -236,12 +236,8 @@ export default function CalendarView() {
             <span style={{ fontSize: "0.85rem", color: "var(--text-secondary)", fontWeight: 500 }}>ICT Events ({events.filter(e => e.resource?.category === 'ict').length})</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <div style={{ width: "12px", height: "12px", borderRadius: "50%", backgroundColor: "var(--danger)" }}></div>
-            <span style={{ fontSize: "0.85rem", color: "var(--text-secondary)", fontWeight: 500 }}>Leaves ({events.filter(e => e.resource?.category === 'leave' && e.resource?.type?.toLowerCase() === 'leave').length})</span>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
             <div style={{ width: "12px", height: "12px", borderRadius: "50%", backgroundColor: "var(--warning)" }}></div>
-            <span style={{ fontSize: "0.85rem", color: "var(--text-secondary)", fontWeight: 500 }}>Offsets ({events.filter(e => e.resource?.category === 'leave' && e.resource?.type?.toLowerCase() === 'offset').length})</span>
+            <span style={{ fontSize: "0.85rem", color: "var(--text-secondary)", fontWeight: 500 }}>Offsets ({events.filter(e => e.resource?.category === 'leave').length})</span>
           </div>
           <button className="btn btn-outline" style={{ marginLeft: 'auto', padding: '0.3rem 0.75rem', fontSize: '0.8rem' }} onClick={fetchData}>↻ Refresh Data</button>
         </div>
